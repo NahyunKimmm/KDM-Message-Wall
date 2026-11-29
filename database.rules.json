@@ -1,0 +1,17 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "messages": {
+      ".read": true,
+      "$id": {
+        ".write": "!data.exists() && newData.exists()",
+        ".validate": "$id.length <= 32 && newData.hasChildren(['name', 'text', 'createdAt'])",
+        "name": { ".validate": "newData.isString() && newData.val().length <= 20" },
+        "text": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 140" },
+        "createdAt": { ".validate": "newData.val() === now" },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}
