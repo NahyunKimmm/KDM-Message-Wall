@@ -25,27 +25,21 @@ body.fixed { background: #000; }
 .ui { position: absolute; z-index: 4; }
 .tl { left: calc(var(--u) * 60); top: calc(var(--u) * 46); }
 .tl .mf-logo { width: calc(var(--u) * 300); }
-.tl .sub { margin-top: calc(var(--u) * 14); font-size: max(15px, calc(var(--u) * 14)); font-weight: 600; letter-spacing: -0.005em; }
+.tl .sub { margin-top: calc(var(--u) * 14); font-size: max(15px, calc(var(--u) * 14)); line-height: 1.2; font-weight: 600; letter-spacing: -0.005em; }
 .bl { left: calc(var(--u) * 60); bottom: calc(var(--u) * 50); font-size: max(15px, calc(var(--u) * 14)); line-height: 1.4; font-weight: 700; letter-spacing: -0.005em; }
 .bl span { display: block; font-weight: 500; color: var(--ink-2); }
 
-.qr-card {
-  right: calc(var(--u) * 52); top: calc(var(--u) * 40);
-  display: flex; flex-direction: row-reverse; align-items: center; gap: calc(var(--u) * 18); text-align: right;
-  padding: calc(var(--u) * 12) calc(var(--u) * 12) calc(var(--u) * 12) calc(var(--u) * 22);
-  border-radius: calc(var(--u) * 22);
-  background: rgba(255,255,255,0.66);
-  -webkit-backdrop-filter: blur(16px) saturate(1.1); backdrop-filter: blur(16px) saturate(1.1);
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.95), 0 calc(var(--u) * 14) calc(var(--u) * 32) rgba(20,22,26,0.10), 0 0 0 1px rgba(14,15,17,0.05);
-}
-.qr-card .qr { width: calc(var(--u) * 112); height: calc(var(--u) * 112); background: #fff; border-radius: calc(var(--u) * 10); padding: calc(var(--u) * 7); }
-.qr-card .qr svg { width: 100%; height: 100%; display: block; }
-.qr-card b { display: block; font-size: max(17px, calc(var(--u) * 19)); font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; }
-.qr-card small { display: block; margin-top: calc(var(--u) * 6); font-size: max(14px, calc(var(--u) * 11)); font-weight: 600; color: var(--ink-2); letter-spacing: 0.04em; }
+.tl, .tr { --hb: calc(var(--u) * 32.74 + var(--u) * 14 + max(15px, calc(var(--u) * 14)) * 1.2); }
+.tr { right: calc(var(--u) * 60); top: calc(var(--u) * 46); height: var(--hb); display: flex; align-items: stretch; gap: calc(var(--u) * 18); }
+.tr .qr { height: 100%; aspect-ratio: 1; background: #fff; padding: calc(var(--u) * 5); border-radius: calc(var(--u) * 8); box-shadow: 0 0 0 1px rgba(14,15,17,.06); }
+.tr .qr svg { width: 100%; height: 100%; display: block; }
+.tr .txt { display: flex; flex-direction: column; justify-content: space-between; text-align: right; }
+.tr .txt b { font-size: calc(var(--u) * 24); line-height: calc(var(--u) * 32.74); font-weight: 700; letter-spacing: -0.02em; }
+.tr .txt span { font-size: max(15px, calc(var(--u) * 14)); line-height: 1.2; font-weight: 600; letter-spacing: -0.005em; }
 
 .br { right: calc(var(--u) * 60); bottom: calc(var(--u) * 48); text-align: right; }
 .br .kdm-logo { width: calc(var(--u) * 170); margin-left: auto; }
-.br .count { margin-top: calc(var(--u) * 11); font-size: max(14px, calc(var(--u) * 12)); font-weight: 600; letter-spacing: 0.04em; color: var(--ink-2); display: flex; justify-content: flex-end; align-items: center; gap: calc(var(--u) * 8); }
+.br .count { margin-top: calc(var(--u) * 11); font-size: max(14px, calc(var(--u) * 12)); font-weight: 600; color: var(--ink-2); display: flex; justify-content: flex-end; align-items: center; gap: calc(var(--u) * 8); }
 .br .dot { width: calc(var(--u) * 7); height: calc(var(--u) * 7); border-radius: 50%; background: var(--ink); }
 .br .dot.bad { background: transparent; box-shadow: inset 0 0 0 1.5px var(--ink); animation: blink 1s steps(2) infinite; }
 @keyframes blink { 50% { opacity: 0.2; } }
@@ -59,16 +53,15 @@ body.fixed { background: #000; }
   <svg id="trail" fill="none" stroke="currentColor" aria-hidden="true"></svg>
   <svg id="ring" viewBox="-160 -160 320 320" fill="none" stroke="currentColor" aria-hidden="true"></svg>
 
-  <div class="ui tl"><div class="mf-logo" id="logo"></div><div class="sub">Homecoming Night — Message Wall</div></div>
+  <div class="ui tl"><div class="mf-logo" id="logo"></div><div class="sub">Homecoming Night — <span id="subCount">0000</span> Messages</div></div>
   <div class="ui bl">2026.12.10 THU — 12.12 SAT<span>Korea Design Membership 1st Exhibition</span></div>
 
-  <div class="ui qr-card">
+  <div class="ui tr">
+    <div class="txt"><b>QR을 찍고 메시지를 남겨주세요</b><span>Scan to leave a message</span></div>
     <div class="qr" id="qr"></div>
-    <div><b>QR을 찍고<br>메시지를 남겨주세요</b><small>SCAN TO LEAVE A MESSAGE</small></div>
   </div>
   <div class="ui br">
     <div class="kdm-logo" id="kdm"></div>
-    <div class="count"><span class="dot" id="dot"></span><span id="count">0000 MESSAGES</span></div>
   </div>
 </div>
 
@@ -326,7 +319,7 @@ body.fixed { background: #000; }
           <g stroke-width="${sw}" opacity=".8">${t}</g>
           <!-- 초점 정보: 눈금이 없는 빈 구간(-48°~22°)을 따라, 눈금과 같은 띠에 -->
           <path id="ringPath" d="M${(Math.cos(-46 * Math.PI / 180) * 111.5).toFixed(2)} ${(Math.sin(-46 * Math.PI / 180) * 111.5).toFixed(2)}A111.5 111.5 0 0 1 ${(Math.cos(17 * Math.PI / 180) * 111.5).toFixed(2)} ${(Math.sin(17 * Math.PI / 180) * 111.5).toFixed(2)}" stroke="none" fill="none"/>
-          <text id="ringText" font-family="${FONT.replace(/"/g, "'")}" font-size="5.4" font-weight="600" letter-spacing=".45" fill="currentColor" stroke="none"><textPath href="#ringPath" startOffset="0"></textPath></text>
+          <text id="ringText" font-family="${FONT.replace(/"/g, "'")}" font-size="5.4" font-weight="600" fill="currentColor" stroke="none"><textPath href="#ringPath" startOffset="0"></textPath></text>
         </g>
         <circle ${ve} cx="150" cy="0" r="3" stroke-width="${sw}"/>
         <circle ${ve} cx="-150" cy="0" r="1.6" stroke-width="${sw}" opacity=".6"/>
@@ -463,7 +456,7 @@ body.fixed { background: #000; }
         show(id, { delay: stagger ? i++ * 90 : 0 });
       }
     }
-    function updateCount() { $('count').textContent = String(msgs.size).padStart(4, '0') + ' MESSAGES'; }
+    function updateCount() { $('subCount').textContent = String(msgs.size).padStart(4, '0'); }
     function addMessage(id, m, live) {
       if (!m || typeof m.text !== 'string' || !m.text || msgs.has(id)) return;
       msgs.set(id, { id, name: String(m.name || '익명'), text: m.text, createdAt: m.createdAt || Date.now() });
@@ -699,7 +692,7 @@ body.fixed { background: #000; }
     }, 14000);
 
     // ================= 데이터 =================
-    const status = (ok) => $('dot').classList.toggle('bad', !ok);
+    const status = (ok) => document.body.classList.toggle('offline', !ok);   // 연결 상태(화면 표시 없음)
     function startFirebase() {
       let es = null, lastSignal = Date.now(), first = true;
       const connect = () => {

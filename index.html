@@ -27,11 +27,8 @@ body {
 .bg-grid { position: fixed; inset: 0; pointer-events: none; color: var(--ink); opacity: .28; }
 .bg-grid .cross { position: absolute; transform: translate(-50%, -50%); }
 
-header { position: relative; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
-header .mf-logo { width: min(50vw, 210px); }
-header .sub { margin-top: 10px; font-size: 12px; font-weight: 600; letter-spacing: -0.005em; white-space: nowrap; }
-header .info { text-align: right; font-size: 11.5px; font-weight: 700; line-height: 1.35; white-space: nowrap; }
-header .info span { display: block; color: var(--ink-2); font-weight: 500; }
+header { position: relative; display: flex; justify-content: center; padding-top: 6px; }
+header .mf-logo { width: min(56vw, 230px); }
 
 main { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 22px 0 8px; }
 
@@ -52,30 +49,26 @@ main { position: relative; flex: 1; display: flex; flex-direction: column; align
   transition: opacity .5s, filter .5s;
 }
 /* 단계 전환: 이름 → 메시지 (초점이 바뀌듯 흐려졌다 선명해짐) */
-body.step1 .lens-wrap textarea, body.step2 .lens-wrap .name-in { opacity: 0; filter: blur(10px); pointer-events: none; }
-body.step1 .from, body.step2 .tip { display: none; }
-.step-dots { display: flex; gap: 6px; justify-content: center; margin-bottom: 14px; }
-.step-dots i { width: 22px; height: 3px; border-radius: 2px; background: var(--hair); }
-body.step1 .step-dots i:first-child, body.step2 .step-dots i { background: var(--ink); }
-.tip { margin: 0; text-align: center; font-size: 13.5px; font-weight: 550; color: var(--ink-2); }
-.from { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 14px; }
-.from span { font-size: 11px; font-weight: 700; letter-spacing: .14em; color: var(--ink-2); }
-.from b { font-weight: 700; }
-.from button { border: 0; background: none; padding: 8px 4px; font: 600 13px var(--sans); color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.lens-wrap:not(.focused) textarea:placeholder-shown { filter: blur(1.6px); }
-.lens-wrap .count { position: absolute; left: 0; right: 0; bottom: 14%; text-align: center; font-size: 12px; font-weight: 650; letter-spacing: .08em; color: var(--mute); }
-.lens-wrap .hint { position: absolute; left: 0; right: 0; top: 13%; text-align: center; font-size: 11px; font-weight: 650; letter-spacing: .16em; color: var(--mute); }
+.name-step { width: 100%; max-width: 420px; }
+.name-box {
+  width: 100%; height: 64px; padding: 0 22px; border: 0; outline: 0; border-radius: 30px;
+  background: #e6e7ea; color: var(--ink); font: 700 20px var(--sans); letter-spacing: -0.02em; text-align: center;
+  transition: background .2s, box-shadow .2s;
+}
+.name-box::placeholder { color: var(--mute); font-weight: 600; }
+.name-box:focus { background: #dfe0e4; }
+body.step1 .lens-wrap { display: none; }
+body.step2 .name-step { display: none; }
+body.step2 .lens-wrap { animation: focusIn .7s cubic-bezier(.2,.8,.2,1); }
+@keyframes focusIn { from { opacity: 0; filter: blur(12px); transform: scale(.94); } }
+body.step1 body.step1 .lens-wrap:not(.focused) textarea:placeholder-shown { filter: blur(1.6px); }
+.lens-wrap .count { position: absolute; left: 0; right: 0; bottom: 14%; text-align: center; font-size: 13px; font-weight: 600; color: var(--mute); }
 
 /* 전송 애니메이션: 초점이 나가며 벽으로 날아감 */
 .lens-wrap.sending textarea { filter: blur(10px); text-shadow: -6px 0 8px rgba(255,40,110,.6), 6px 0 8px rgba(40,110,255,.6); }
 .lens-wrap.sent { transform: translateY(-34vh) scale(.42); opacity: 0; filter: blur(6px); }
 
 .fields { width: 100%; max-width: 420px; margin-top: 30px; }
-.name { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--hair); padding: 4px 2px 10px; transition: border-color .3s; }
-.name:focus-within { border-color: var(--ink); }
-.name label { font-size: 11px; font-weight: 700; letter-spacing: .14em; color: var(--ink-2); flex: none; }
-.name input { flex: 1; border: 0; outline: 0; background: transparent; font: 600 16px var(--sans); color: var(--ink); padding: 6px 0; }
-.name input::placeholder { color: var(--mute); font-weight: 500; }
 
 .send {
   width: 100%; margin-top: 22px; min-height: 56px; border: 0; border-radius: 999px;
@@ -94,37 +87,31 @@ body.step1 .step-dots i:first-child, body.step2 .step-dots i { background: var(-
 .done p { margin: 0; font-size: 14px; font-weight: 550; color: var(--ink-2); line-height: 1.5; }
 .done button { margin-top: 14px; min-height: 48px; padding: 0 22px; border-radius: 999px; border: 1px solid var(--ink); background: transparent; font: 700 15px var(--sans); color: var(--ink); }
 
-footer { position: relative; display: flex; justify-content: space-between; align-items: flex-end; padding-top: 18px; }
-footer .kdm-logo { width: 116px; }
-footer small { font-size: 10.5px; font-weight: 650; letter-spacing: .08em; color: var(--mute); }
 </style>
 </head>
 <body>
   <div class="bg-grid" id="bgGrid" aria-hidden="true"></div>
 
   <header>
-    <div><div class="mf-logo" id="logo"></div><div class="sub">Homecoming Night · Message Wall</div></div>
-    <div class="info">2026.12.10 — 12.12<span>THU 18:00–20:00</span></div>
+    <div class="mf-logo" id="logo"></div>
   </header>
 
   <main>
+    <div class="name-step" id="nameStep">
+      <input class="name-box" id="name" maxlength="20" placeholder="이름 또는 닉네임" autocomplete="off" enterkeyhint="done" aria-label="이름 또는 닉네임" />
+    </div>
     <div class="lens-wrap" id="lensWrap">
       <div class="face"></div>
       <div class="glass"></div>
       <div class="iris"></div>
       <svg class="ring axes" viewBox="-59 -59 118 118" overflow="visible" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width=".22" opacity=".45" stroke-dasharray=".8 1.8"><line x1="-66" y1="0" x2="66" y2="0"/><line x1="0" y1="-66" x2="0" y2="66"/></g><circle cx="66" cy="0" r="1.4" fill="none" stroke="currentColor" stroke-width=".3"/></svg>
       <svg class="ring" id="ring" viewBox="-59 -59 118 118" overflow="visible" aria-hidden="true"></svg>
-      <div class="hint" id="hint">YOUR NAME</div>
-      <input class="name-in" id="name" maxlength="20" placeholder="이름 또는 닉네임" autocomplete="off" enterkeyhint="next" aria-label="이름 또는 닉네임" />
-      <textarea id="text" maxlength="140" placeholder="이 벽에 남기고 싶은 말을&#10;적어주세요" aria-label="메시지"></textarea>
-      <div class="count"><span id="count">00</span> / <span id="max">20</span></div>
+      <textarea id="text" maxlength="140" placeholder="입력하세요." aria-label="메시지"></textarea>
+      <div class="count"><span id="count">000</span> / 140</div>
     </div>
 
     <div class="fields" id="fields">
-      <div class="step-dots" aria-hidden="true"><i></i><i></i></div>
-      <p class="tip">비워두면 익명으로 남아요</p>
-      <div class="from"><span>FROM</span><b id="fromName">익명</b><button type="button" id="back">바꾸기</button></div>
-      <button class="send" id="send" type="button"><span id="sendLabel">다음</span> <span id="sendCross"></span></button>
+      <button class="send" id="send" type="button"><span id="sendLabel">Done</span> <span id="sendCross"></span></button>
       <div id="status" role="status"></div>
     </div>
 
@@ -136,10 +123,6 @@ footer small { font-size: 10.5px; font-weight: 650; letter-spacing: .08em; color
     </div>
   </main>
 
-  <footer>
-    <div class="kdm-logo" id="kdm"></div>
-    <small>MANUAL FOCUS 2026</small>
-  </footer>
 
   <script src="config.js"></script>
   <script src="brand.js"></script>
@@ -151,7 +134,7 @@ footer small { font-size: 10.5px; font-weight: 650; letter-spacing: .08em; color
     const $ = (id) => document.getElementById(id);
     const textEl = $('text'), nameEl = $('name'), sendBtn = $('send'), statusEl = $('status'), wrap = $('lensWrap');
 
-    $('logo').innerHTML = MF.logo; $('logo').style.color = MF.logoColor; $('kdm').innerHTML = MF.kdm;
+    $('logo').innerHTML = MF.logo; $('logo').style.color = MF.logoColor;
     $('sendCross').innerHTML = MF.cross(14, 1.6); $('sendCross').style.color = '#fff';
     $('doneCross').innerHTML = MF.cross(26, 1.2);
 
@@ -182,28 +165,23 @@ footer small { font-size: 10.5px; font-weight: 650; letter-spacing: .08em; color
     let step = 1;
     const label = $('sendLabel');
     function update() {
-      const el = step === 1 ? nameEl : textEl, max = step === 1 ? 20 : 140;
-      const n = [...el.value].length;
-      $('count').textContent = String(n).padStart(max === 20 ? 2 : 3, '0');
-      $('max').textContent = max;
-      const lit = Math.round((n / max) * TICKS);
+      const n = [...textEl.value].length;
+      $('count').textContent = String(n).padStart(3, '0');
+      const lit = Math.round((n / 140) * TICKS);
       tickEls.forEach((t, i) => t.setAttribute('opacity', i < lit ? '.9' : '.18'));
-      ring.style.transform = `rotate(${(step === 1 ? n * 9 : n * 1.6)}deg)`;
+      ring.style.transform = `rotate(${n * 1.6}deg)`;
       sendBtn.disabled = step === 2 && !textEl.value.trim();
     }
     function goStep(n) {
       step = n;
       document.body.classList.toggle('step1', n === 1); document.body.classList.toggle('step2', n === 2);
-      $('hint').textContent = n === 1 ? 'YOUR NAME' : 'YOUR MESSAGE';
-      label.textContent = n === 1 ? '다음' : 'Leave message';
-      $('fromName').textContent = nameEl.value.trim() || '익명';
+      label.textContent = n === 1 ? 'Done' : 'Leave message';
       statusEl.textContent = '';
       update();
       setTimeout(() => (n === 1 ? nameEl : textEl).focus(), 350);
     }
     nameEl.addEventListener('input', update);
     nameEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); goStep(2); } });
-    $('back').addEventListener('click', () => goStep(1));
     textEl.addEventListener('input', () => { pendingId = null; label.textContent = 'Leave message'; update(); });
     for (const el of [textEl, nameEl]) {
       el.addEventListener('focus', () => wrap.classList.add('focused'));
