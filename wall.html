@@ -292,7 +292,7 @@ body.fixed { background: #000; }
     function layout() {
       const W = FW || innerWidth, H = FH || innerHeight;
       const u = Math.min(W / 1920, H / 960);           // 2304×1152에서 u = 1.2
-      Object.assign(L, { W, H, u, q: quality, cw: 292 * u, ch: 172 * u, D: Math.round(Math.min(W, H) * 0.46) });
+      Object.assign(L, { W, H, u, q: quality, cw: 300 * u, ch: 232 * u, D: Math.round(Math.min(W, H) * 0.46) });
       const fr = $('frame'); fr.style.width = W + 'px'; fr.style.height = H + 'px';
       fr.style.setProperty('--u', u + 'px');
       canvas.width = Math.round(W * L.q); canvas.height = Math.round(H * L.q);
@@ -359,8 +359,8 @@ body.fixed { background: #000; }
     function renderMsg(s, nChars = Infinity) {
       const m = msgs.get(s.id), u = L.u;
       const i = s.cells[0], r = Math.floor(i / WC), c = i % WC, span = s.cells.length;
-      const pad = 20 * u, x = c * L.cw + pad, y = r * L.ch + pad;
-      const w = L.cw - pad * 2.2, maxH = span * L.ch - pad * 1.5;
+      const pad = 22 * u, x = c * L.cw + pad, y = r * L.ch + pad;
+      const w = L.cw - pad * 2.2, maxH = span * L.ch - pad - 64 * u;   // 아래 칸과 최소 64u 여백
       const size = sizeOf(m.text), metaFs = Math.max(14, 13 * u);
       let fit = 1, lines, fs, lh, total;
       for (; ; fit -= 0.06) {
