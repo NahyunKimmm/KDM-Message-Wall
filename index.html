@@ -193,6 +193,9 @@ body.step1 body.step1 .lens-wrap:not(.focused) textarea:placeholder-shown { filt
       if (step !== 2) return;
       const logoB = $('logo').getBoundingClientRect().bottom + 14;
       let d = wrap.offsetWidth;
+      // 전송 애니메이션(이동·축소) 중에도 실제 자리 기준으로 재도록 transform을 잠시 끔
+      const tr = wrap.style.transition, tf = wrap.style.transform;
+      wrap.style.transition = 'none'; wrap.style.transform = 'none';
       for (let i = 0; i < 6; i++) {
         const r = wrap.getBoundingClientRect(), cy = r.top + r.height / 2;
         const over = logoB - (cy - d * 0.5 - d * 0.14);
@@ -200,6 +203,7 @@ body.step1 body.step1 .lens-wrap:not(.focused) textarea:placeholder-shown { filt
         d = Math.max(200, d - over * 1.6);
         wrap.style.width = d + 'px'; wrap.style.setProperty('--d', d + 'px');
       }
+      wrap.offsetWidth; wrap.style.transform = tf; wrap.style.transition = tr;
     }
     addEventListener('resize', () => fitLens());
     nameEl.addEventListener('input', update);
