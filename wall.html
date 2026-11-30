@@ -476,13 +476,28 @@ body.fixed { background: #000; }
       s: 0.3, sv: 0, mag: 1, landed: false, hist: [],
     };
     let lastHud = null;
+    // 고르게 돌기: 셔플 백(한 바퀴 동안 모든 메시지를 한 번씩, 순서만 랜덤).
+    // 한 바퀴가 끝나면 다시 섞되, 방금 본 메시지가 바로 다시 나오지 않게 한다.
+    const bag = [];
     function pickIdle() {
       const list = [...shown.values()].filter((s) => !s.dyingAt && performance.now() > s.born);
       if (!list.length) return null;
-      list.sort((a, b) => (P.visited.get(a.id) || 0) - (P.visited.get(b.id) || 0));
-      const pool = list.slice(0, Math.max(1, Math.ceil(list.length / 4)));
-      return pool[Math.floor(Math.random() * pool.length)].id;
+      const alive = new Set(list.map((s) => s.id));
+      for (let i = bag.length - 1; i >= 0; i--) if (!alive.has(bag[i])) bag.splice(i, 1);
+      if (!bag.length) {
+        const ids = [...alive];
+        for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+        if (ids.length > 1 && ids[ids.length - 1] === P.target) ids.unshift(ids.pop());
+        bag.push(...ids);
+      }
+      // 한 번도 안 본 메시지(바퀴 도중 새로 들어온 것)는 먼저
+      const fresh = list.filter((s) => !P.visited.has(s.id) && !bag.includes(s.id) && s.id !== P.target);
+      if (fresh.length) return fresh[Math.floor(Math.random() * fresh.length)].id;
+      let id = bag.pop();
+      if (id === P.target && bag.length) { const nx = bag.pop(); bag.unshift(id); id = nx; }
+      return id;
     }
+    window.__focusCount = () => Object.fromEntries([...P.visits || []]);
     // 초점 정보는 렌즈 테두리를 따라 둘러짐: IN FOCUS · 이름 — 시간 · 07 / 42
     let ringLabel = '', ringShown = -1;
     function setHud(id) {
@@ -527,7 +542,7 @@ body.fixed { background: #000; }
       if (P.mode === 'pull' && now - P.modeAt > 8000 && !holding) { P.mode = 'idle'; P.nextIdle = now; }
       if (P.mode === 'idle' && now >= P.nextIdle) { const id = pickIdle(); if (id && id !== P.target) setTarget(id, 'idle', now); P.nextIdle = now + 7000; }
       const tgt = shown.get(P.target);
-      if (tgt && !tgt.dyingAt) { P.visited.set(tgt.id, now); setHud(tgt.id); }
+      if (tgt && !tgt.dyingAt) { if (P.visited.get(tgt.id) !== P.landStamp) { (P.visits ||= new Map()).set(tgt.id, (P.visits.get(tgt.id) || 0) + 1); } P.visited.set(tgt.id, now); P.landStamp = now; setHud(tgt.id); }
       if (!P.lx) { P.lx = W / 2; P.ly = H / 2; }
 
       // 줌: 도착하면 줌인, 이동 중이면 줌아웃
