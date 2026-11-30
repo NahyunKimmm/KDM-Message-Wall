@@ -1,160 +1,746 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Message Wall</title>
-  <style>
-    * { box-sizing: border-box; }
-    html, body { margin: 0; height: 100%; }
-    body { font-family: system-ui, sans-serif; background: #000; color: #fff; overflow: hidden; display: flex; }
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Manual Focus — Message Wall</title>
+<link rel="icon" href="data:," />
+<link rel="stylesheet" href="mf.css" />
+<style>
+/*
+VOICE: 미디어월 크기의 뷰파인더. 흰 공기, 얇은 선, 유리 하나.
+IDEA: 화면보다 큰 메시지 보드 위를 카메라가 떠다니고, 유리 렌즈가 하나를 골라 초점을 맞춘다.
+PICTURE: 이동할 땐 보드가 줌아웃되고 렌즈가 작아지며, 도착하면 줌인과 함께 렌즈가 커지며 초점이 맞는다.
+COLOUR and TYPE: 화이트 + 잉크, 렌즈는 중립 유리. 색은 가장자리 색수차에서만. Pretendard.
+LAYOUT: 기준 2304×1152(2:1). 상단 레터링·일정은 고정(항상 선명), 좌하 QR, 우하 KDM+, 하단 가운데 IN FOCUS.
+*/
+html, body { height: 100%; overflow: hidden; background: #f6f7f8; }
+body { cursor: none; }
+body.fixed { background: #000; }
+#frame { position: fixed; left: 0; top: 0; overflow: hidden; background: #f6f7f8; }
+#gl { position: absolute; left: 0; top: 0; display: block; }
+#trail, #ring { position: absolute; left: 0; top: 0; pointer-events: none; color: var(--ink); overflow: visible; z-index: 2; }
+#ring { will-change: transform, opacity; }
 
-    #wall { flex: 1; padding: 24px; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 12px; overflow: hidden; }
-    .msg { border: 1px solid #fff; padding: 12px 16px; max-width: 320px; }
-    .msg .text { font-size: 18px; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
-    .msg .name { font-size: 12px; margin-top: 8px; opacity: 0.6; }
-    .msg.new { animation: in 0.4s ease-out; }
-    @keyframes in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.ui { position: absolute; z-index: 4; }
+.tl { left: calc(var(--u) * 60); top: calc(var(--u) * 46); }
+.tl .mf-logo { width: calc(var(--u) * 300); }
+.tl .sub { margin-top: calc(var(--u) * 14); font-size: max(15px, calc(var(--u) * 14)); font-weight: 600; letter-spacing: -0.005em; }
+.bl { left: calc(var(--u) * 60); bottom: calc(var(--u) * 50); font-size: max(15px, calc(var(--u) * 14)); line-height: 1.4; font-weight: 700; letter-spacing: -0.005em; }
+.bl span { display: block; font-weight: 500; color: var(--ink-2); }
 
-    #side { width: 220px; padding: 24px; border-left: 1px solid #fff; display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; font-size: 14px; }
-    #qr { background: #fff; padding: 8px; }
-    #qr svg, #qr img { width: 100%; height: auto; display: block; }
-    #url { font-size: 10px; opacity: 0.5; word-break: break-all; }
-    #conn { font-size: 11px; opacity: 0.5; }
-    #conn.bad { opacity: 1; }
-  </style>
+.qr-card {
+  right: calc(var(--u) * 52); top: calc(var(--u) * 40);
+  display: flex; flex-direction: row-reverse; align-items: center; gap: calc(var(--u) * 18); text-align: right;
+  padding: calc(var(--u) * 12) calc(var(--u) * 12) calc(var(--u) * 12) calc(var(--u) * 22);
+  border-radius: calc(var(--u) * 22);
+  background: rgba(255,255,255,0.66);
+  -webkit-backdrop-filter: blur(16px) saturate(1.1); backdrop-filter: blur(16px) saturate(1.1);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.95), 0 calc(var(--u) * 14) calc(var(--u) * 32) rgba(20,22,26,0.10), 0 0 0 1px rgba(14,15,17,0.05);
+}
+.qr-card .qr { width: calc(var(--u) * 112); height: calc(var(--u) * 112); background: #fff; border-radius: calc(var(--u) * 10); padding: calc(var(--u) * 7); }
+.qr-card .qr svg { width: 100%; height: 100%; display: block; }
+.qr-card b { display: block; font-size: max(17px, calc(var(--u) * 19)); font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; }
+.qr-card small { display: block; margin-top: calc(var(--u) * 6); font-size: max(14px, calc(var(--u) * 11)); font-weight: 600; color: var(--ink-2); letter-spacing: 0.04em; }
+
+.br { right: calc(var(--u) * 60); bottom: calc(var(--u) * 48); text-align: right; }
+.br .kdm-logo { width: calc(var(--u) * 170); margin-left: auto; }
+.br .count { margin-top: calc(var(--u) * 11); font-size: max(14px, calc(var(--u) * 12)); font-weight: 600; letter-spacing: 0.04em; color: var(--ink-2); display: flex; justify-content: flex-end; align-items: center; gap: calc(var(--u) * 8); }
+.br .dot { width: calc(var(--u) * 7); height: calc(var(--u) * 7); border-radius: 50%; background: var(--ink); }
+.br .dot.bad { background: transparent; box-shadow: inset 0 0 0 1.5px var(--ink); animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0.2; } }
+
+.err { left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 18px; background: #fff; padding: 1em 1.4em; border-radius: 12px; box-shadow: 0 0 0 1px var(--hair); }
+</style>
 </head>
 <body>
-  <main id="wall"></main>
+<div id="frame">
+  <canvas id="gl"></canvas>
+  <svg id="trail" fill="none" stroke="currentColor" aria-hidden="true"></svg>
+  <svg id="ring" viewBox="-160 -160 320 320" fill="none" stroke="currentColor" aria-hidden="true"></svg>
 
-  <aside id="side">
-    <div>QR을 찍고<br />메시지를 남겨주세요</div>
-    <div id="qr"></div>
-    <div id="url"></div>
-    <div>메시지 <span id="total">0</span>개</div>
-    <div id="conn">연결 중...</div>
-  </aside>
+  <div class="ui tl"><div class="mf-logo" id="logo"></div><div class="sub">Homecoming Night — Message Wall</div></div>
+  <div class="ui bl">2026.12.10 THU — 12.12 SAT<span>Korea Design Membership 1st Exhibition</span></div>
+
+  <div class="ui qr-card">
+    <div class="qr" id="qr"></div>
+    <div><b>QR을 찍고<br>메시지를 남겨주세요</b><small>SCAN TO LEAVE A MESSAGE</small></div>
+  </div>
+  <div class="ui br">
+    <div class="kdm-logo" id="kdm"></div>
+    <div class="count"><span class="dot" id="dot"></span><span id="count">0000 MESSAGES</span></div>
+  </div>
+</div>
 
   <script src="config.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <script src="brand.js"></script>
+  <script src="lib/qrcode.js"></script>
   <script>
   {
     const cfg = window.WALL_CONFIG || {};
     const BASE = String(cfg.databaseURL || '').replace(/\/+$/, '');
-    const FORM_URL = cfg.formURL || new URL('./', location.href).href;
-    const STALE_MS = 90000; // 90초 동안 아무 신호가 없으면 연결을 새로 맺음
+    const params = new URLSearchParams(location.search);
+    const DEMO = params.has('demo') || !BASE.startsWith('https://');
+    const FORM_URL = cfg.formURL || new URL('./' + (DEMO ? '?demo' : ''), location.href).href;
+    const FW = Number(params.get('w')) || 0, FH = Number(params.get('h')) || 0;   // LED 고정 영역 모드
+    if (FW && FH) document.body.classList.add('fixed');
+    const $ = (id) => document.getElementById(id);
+    const FONT = "'MF Sans', 'Pretendard Variable', 'Apple SD Gothic Neo', sans-serif";
 
-    const wall = document.getElementById('wall');
-    const totalEl = document.getElementById('total');
-    const connEl = document.getElementById('conn');
+    $('logo').innerHTML = MF.logo; $('logo').style.color = MF.logoColor;
+    $('kdm').innerHTML = MF.kdm;
+    try { const q = qrcode(0, 'M'); q.addData(FORM_URL); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); }
+    catch (_) { $('qr').textContent = FORM_URL; }
 
-    // ---------- QR ----------
-    document.getElementById('url').textContent = FORM_URL;
-    try {
-      const qr = qrcode(0, 'M');
-      qr.addData(FORM_URL);
-      qr.make();
-      document.getElementById('qr').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
-    } catch (_) {
-      document.getElementById('qr').textContent = 'QR을 불러오지 못했어요. 위 주소를 쓰세요.';
+    // ================= WebGL =================
+    const canvas = $('gl');
+    const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
+    if (!gl) {
+      const e = document.createElement('div'); e.className = 'ui err';
+      e.textContent = '이 브라우저는 WebGL2를 지원하지 않아요. 최신 크롬에서 열어주세요.'; $('frame').appendChild(e);
+      throw new Error('no webgl2');
     }
+    const MAXM = 40, GRID = 7, MAXR = 4;                       // 화면에 그릴 메시지 최대 40, 아틀라스 7x7=49칸
+    const SLOT = gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 7 * 1024 && !params.has('lite') ? 1024 : 512;
+    const BSLOT = SLOT / 2, PADS = SLOT * 0.11;
+    const WC = 10, WR = 5;                                      // 보드: 10칸 × 5줄 (화면보다 큼)
 
-    // ---------- 메시지 상태 ----------
-    const messages = new Map(); // id -> { name, text, createdAt }
-    let firstLoad = true;
+    const VS = `#version 300 es
+    in vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }`;
+    const FS = `#version 300 es
+    precision highp float;
+    uniform sampler2D uT0, uT1, uT2;
+    uniform vec2 uRes;        // 화면 크기(css px)
+    uniform float uQ, uU;     // 렌더 배율, 화면 단위
+    uniform vec4 uCam;        // 카메라: 보드 x, y, 줌, -
+    uniform vec4 uGrid;       // 칸 너비, 칸 높이, 칸 수, 줄 수
+    uniform int uN;
+    uniform vec4 uM[${MAXM}]; // 메시지 영역(보드 좌표) x, y, w, h
+    uniform vec4 uS[${MAXM}]; // slot, k(칸 px / 보드 px), alpha, bleed(보드 px)
+    uniform vec4 uD[${MAXM}]; // 렌즈 밖 흐림(0~2), 렌즈 안 흐림
+    uniform vec4 uL;          // 렌즈 x, y, 반지름(css px), 배율
+    uniform vec4 uL2;         // 헌팅 흐림, 색수차, 유리 세기
+    uniform vec4 uDof;        // 기본 흐림, 흐림 폭, 시작 거리, 거리 폭
+    uniform vec4 uBlur;       // 블러 반지름 1, 2 (css px)
+    uniform vec2 uVel;
+    uniform vec4 uRip[${MAXR}];
+    uniform vec4 uSw;         // 굴절 스윕: 메시지 번호, 진행(0~1)
+    out vec4 o;
+    const vec3 INK = vec3(0.055, 0.059, 0.067);
+    const vec3 GLASS = vec3(0.965, 0.966, 0.968);     // 중립 유리
 
-    const valid = (m) => m && typeof m.text === 'string' && m.text.length > 0;
-    const status = (text, bad) => { connEl.textContent = text; connEl.classList.toggle('bad', !!bad); };
+    vec2 toBoard(vec2 sp) { return (sp - uRes * .5) / uCam.z + uCam.xy; }
 
-    function makeEl(id, m, isNew) {
-      const el = document.createElement('div');
-      el.className = 'msg' + (isNew ? ' new' : '');
-      el.dataset.id = id;
-      const t = document.createElement('div'); t.className = 'text'; t.textContent = m.text;
-      const n = document.createElement('div'); n.className = 'name'; n.textContent = String(m.name || '익명');
-      el.append(t, n);
-      return el;
+    float txBlur(vec2 uv, float v, float lod0) {
+      float a0 = textureLod(uT0, uv, lod0).r;
+      if (v <= .02) return a0;
+      float l1 = max(0., lod0 - 1.);
+      float a1 = textureLod(uT1, uv, l1).r;
+      if (v <= 1.) return mix(a0, a1, v);
+      return mix(a1, textureLod(uT2, uv, l1).r, min(1., v - 1.));
     }
+    float blurPx(float v) { return v <= 1. ? v * uBlur.x : uBlur.x + (v - 1.) * (uBlur.y - uBlur.x); }
+    float dofAt(vec2 p) { return clamp((length(p - uL.xy) - uDof.z) / uDof.w, 0., 1.); }
 
-    // 전체 다시 그리기 (처음 불러올 때, 재연결했을 때)
-    function renderAll(newIds) {
-      const sorted = [...messages.entries()].sort((a, b) => (a[1].createdAt || 0) - (b[1].createdAt || 0));
-      wall.innerHTML = '';
-      for (const [id, m] of sorted) wall.prepend(makeEl(id, m, newIds.has(id)));
-      trim();
-      totalEl.textContent = messages.size;
+    // + 그리드를 수식으로 그림: 블러는 부드러운 가장자리로
+    float crossAt(vec2 b, float bl) {
+      vec2 cell = uGrid.xy;
+      vec2 n = clamp(floor(b / cell + .5), vec2(0.), uGrid.zw) * cell;
+      vec2 d = abs(b - n) * uCam.z;                 // 화면 px
+      float arm = 11. * uU, gap = 3. * uU, lw = max(1., 1.2 * uU) * .5;
+      float sx = max(d.x - lw, max(gap - d.y, d.y - arm));   // 세로 팔
+      float sy = max(d.y - lw, max(gap - d.x, d.x - arm));   // 가로 팔
+      float sdf = min(sx, sy);
+      float w = .6 + bl;
+      return clamp(.5 - sdf / (2. * w), 0., 1.) * (lw * 2. + 1.) / (lw * 2. + 1. + bl * 1.4);
     }
-
-    function addOne(id, m) {
-      if (!valid(m) || messages.has(id)) return;
-      messages.set(id, m);
-      wall.prepend(makeEl(id, m, true));
-      trim();
-      totalEl.textContent = messages.size;
+    vec2 ripple(vec2 w, float cf) {
+      vec2 off = vec2(0.);
+      for (int i = 0; i < ${MAXR}; i++) {
+        vec4 r = uRip[i];
+        if (r.w <= 0.) continue;
+        vec2 dv = w - r.xy; float d = length(dv) + .001;
+        float x = d - r.z, wid = 34. * uU;
+        off += dv / d * sin(x / (11. * uU)) * exp(-x * x / (2. * wid * wid)) * r.w * cf;
+      }
+      return w + off;
     }
-
-    function removeOne(id) {
-      if (!messages.delete(id)) return;
-      wall.querySelector(`[data-id="${CSS.escape(id)}"]`)?.remove();
-      totalEl.textContent = messages.size;
-    }
-
-    // 화면 밖으로 넘친 오래된 메시지는 화면에서만 뺌 (기록은 Firebase에 남음)
-    function trim() {
-      while (wall.scrollHeight > wall.clientHeight && wall.children.length > 1) wall.lastElementChild.remove();
-    }
-
-    // Firebase 실시간 스트림에서 온 변경 사항 반영
-    function apply(path, data, isPatch) {
-      if (path === '/') {
-        if (isPatch) {
-          for (const [id, m] of Object.entries(data || {})) m === null ? removeOne(id) : addOne(id, m);
-          return;
+    float scene(vec2 sp, int c, bool inLens, float extra, float zoomMul) {
+      // 배경: 아주 옅은 중립 그라데이션
+      vec2 g = (sp - uRes * vec2(.5, .48)) / length(uRes) * 2.;
+      vec3 col = mix(vec3(.992), vec3(.91, .915, .925), smoothstep(.15, 1.05, length(g)));
+      vec2 b = toBoard(sp);
+      float dof = inLens ? 0. : dofAt(sp);
+      float vC = inLens ? extra : uDof.x + dof * uDof.y;
+      col = mix(col, INK, crossAt(b, blurPx(vC)) * .9 * (1. - dof * .36));
+      for (int i = 0; i < ${MAXM}; i++) {
+        if (i >= uN) break;
+        vec4 m = uM[i], s = uS[i];
+        vec2 lp = b - vec2((float(c) - 1.) * s.w, 0.) - m.xy;
+        vec2 sc = lp * s.y + ${PADS.toFixed(1)};
+        if (sc.x < 0. || sc.y < 0. || sc.x > ${SLOT}. || sc.y > ${SLOT}.) continue;
+        vec2 so = vec2(mod(s.x, ${GRID}.), floor(s.x / ${GRID}.));
+        vec2 tuv = (so * ${SLOT}. + sc) / ${GRID * SLOT}.;
+        float v = (inLens ? uD[i].y : uD[i].x) + extra;
+        float lod0 = log2(max(1., s.y / (uCam.z * zoomMul) * uQ));
+        float a = txBlur(tuv, v, lod0) * s.z;
+        vec3 ic = INK;
+        if (i == int(uSw.x) && uSw.y > 0. && uSw.y < 1.) {
+          // 타이핑이 끝나면 글자 테두리를 따라 크롬빛 굴절 띠가 한 번 지나감
+          float uu = (lp.x + lp.y * .6) / (m.z + m.w * .6);
+          float c0 = mix(-.4, 1.4, uSw.y) + float(c) * .05;           // 채널마다 어긋나 무지개빛 가장자리
+          float t = exp(-pow((uu - c0) / .2, 2.));
+          float l1 = max(0., lod0 - 1.), e = 2. / ${GRID * BSLOT}.;
+          float a1 = textureLod(uT1, tuv, l1).r, a2 = textureLod(uT2, tuv, l1).r;
+          float gx = textureLod(uT2, tuv + vec2(e, 0.), l1).r - textureLod(uT2, tuv - vec2(e, 0.), l1).r;
+          float gy = textureLod(uT2, tuv + vec2(0., e), l1).r - textureLod(uT2, tuv - vec2(0., e), l1).r;
+          // 굴절: 띠 안에서 글자가 바깥으로 밀리며 휘어짐
+          vec2 off = vec2(gx, gy) * t * (26. + float(c) * 9.) / ${GRID * SLOT}.;
+          float ad = textureLod(uT0, tuv - off, lod0).r * s.z;
+          // 굵어지고(유리처럼 부풀고) 속은 비어 윤곽선만 남음
+          float swell = clamp(a1 * 2.2, 0., 1.);
+          float shape = max(ad, swell * t);
+          float inner = smoothstep(.55, .98, a1 * 2.2) * t;
+          vec3 chrome = mix(vec3(.46, .54, .68), vec3(1.), clamp(.62 - gy * 9. + gx * 3., 0., 1.));
+          ic = mix(INK, chrome, inner);
+          a = mix(a, shape, t);
+          float halo = clamp(a2 * 1.8 - a, 0., 1.) * t;
+          col = mix(col, vec3(.80, .86, .96) + vec3(.07, .02, -.05) * float(c - 1), halo * .5);
         }
-        // 전체 목록: 처음 접속 or 재연결. 끊긴 사이 추가/삭제된 것까지 맞춤
-        const next = new Map(Object.entries(data || {}).filter(([, m]) => valid(m)));
-        const newIds = new Set(firstLoad ? [] : [...next.keys()].filter((id) => !messages.has(id)));
-        messages.clear();
-        for (const [id, m] of next) messages.set(id, m);
-        firstLoad = false;
-        renderAll(newIds);
+        col = mix(col, ic, a);
+      }
+      return c == 0 ? col.r : c == 1 ? col.g : col.b;
+    }
+    vec3 outsideAt(vec2 sp) {
+      return vec3(scene(ripple(sp, 1.), 0, false, 0., 1.), scene(ripple(sp, 1.1), 1, false, 0., 1.), scene(ripple(sp, 1.2), 2, false, 0., 1.));
+    }
+
+    void main() {
+      vec2 sp = vec2(gl_FragCoord.x, uRes.y * uQ - gl_FragCoord.y) / uQ;
+      vec2 lc = uL.xy; float R = uL.z;
+      vec2 p = (sp - lc) / R;
+      float rr = length(p);
+      if (rr >= 1.) {
+        vec3 col = outsideAt(sp);
+        col *= 1. - smoothstep(1.18, .92, length((sp - lc - vec2(0., R * .08)) / R)) * .07 * uL2.z;
+        o = vec4(col, 1.);
         return;
       }
-      const id = path.split('/')[1];
-      if (path.split('/').length > 2) return; // 개별 필드 변경은 무시
-      data === null ? removeOne(id) : addOne(id, data);
+      float h = sqrt(max(0., 1. - rr * rr));
+      float bend = 1. - h;
+      float disp = uL2.y * .5 * bend * bend;
+      bool mb = dot(uVel, uVel) > 1.;
+      vec3 col;
+      for (int c = 0; c < 3; c++) {
+        float k = 1. + float(c) * disp;
+        vec2 q = p / uL.w * (1. + .6 * bend * k * uL2.z);
+        vec2 sp2 = lc + q * R;
+        if (mb) {
+          float acc = 0.;
+          for (int j = 0; j < 5; j++) acc += scene(ripple(sp2 + uVel * (float(j) / 4. - .5), 1.), c, true, uL2.x, uL.w);
+          col[c] = acc / 5.;
+        } else col[c] = scene(ripple(sp2, 1.), c, true, uL2.x, uL.w);
+      }
+      col *= mix(vec3(1.), GLASS, .55 * uL2.z);
+      col += smoothstep(.5, 0., length(p - vec2(-.5, -.56))) * .09 * uL2.z;
+      col += smoothstep(.86, 1., rr) * .09 * uL2.z;
+      o = vec4(mix(outsideAt(sp), col, smoothstep(1., .975, rr)), 1.);
+    }`;
+
+    function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+    const prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+    gl.useProgram(prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const aLoc = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(aLoc); gl.vertexAttribPointer(aLoc, 2, gl.FLOAT, false, 0, 0);
+    const U = {};
+    for (const n of ['uSw', 'uT0', 'uT1', 'uT2', 'uRes', 'uQ', 'uU', 'uCam', 'uGrid', 'uN', 'uM', 'uS', 'uD', 'uL', 'uL2', 'uDof', 'uBlur', 'uVel', 'uRip']) U[n] = gl.getUniformLocation(prog, n);
+
+    // 글자 아틀라스 3장(선명 / 약한 블러 / 넓은 블러). 한 채널(R8)이라 메모리가 1/4
+    const TEX = [0, 1, 2].map((i) => {
+      const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const size = GRID * (i === 0 ? SLOT : BSLOT);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, size, size, 0, gl.RED, gl.UNSIGNED_BYTE, null);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.uniform1i(U[['uT0', 'uT1', 'uT2'][i]], i);
+      return t;
+    });
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);   // 흰 글자 × 알파 → R 채널
+    function upload(i, src, x, y) {
+      gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, TEX[i]);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RED, gl.UNSIGNED_BYTE, src);
+      gl.generateMipmap(gl.TEXTURE_2D);
+    }
+    const BLUR1 = 3.2, BLUR2 = 10;   // 가우시안 블러 반지름 (u 배)
+    const blurCanvas = (src, w, h, r) => {
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      const cx = cv.getContext('2d'); cx.filter = `blur(${r.toFixed(2)}px)`; cx.drawImage(src, 0, 0, w, h);
+      return cv;
+    };
+
+    // ================= 레이아웃 =================
+    const L = { W: 0, H: 0, u: 1, q: 1, cw: 0, ch: 0, D: 400 };
+    let quality = Math.min(1, Number(params.get('q')) || 1);
+    const occ = Array(WC * WR).fill(null);
+
+    function layout() {
+      const W = FW || innerWidth, H = FH || innerHeight;
+      const u = Math.min(W / 1920, H / 960);           // 2304×1152에서 u = 1.2
+      Object.assign(L, { W, H, u, q: quality, cw: 292 * u, ch: 172 * u, D: Math.round(Math.min(W, H) * 0.46) });
+      const fr = $('frame'); fr.style.width = W + 'px'; fr.style.height = H + 'px';
+      fr.style.setProperty('--u', u + 'px');
+      canvas.width = Math.round(W * L.q); canvas.height = Math.round(H * L.q);
+      canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+      $('trail').setAttribute('width', W); $('trail').setAttribute('height', H);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      drawRing();
+      for (const s of shown.values()) renderMsg(s);
     }
 
-    // ---------- 연결 ----------
-    let es = null;
-    let lastSignal = Date.now();
+    // ================= 렌즈: 원형 초점 그리드 =================
+    const ring = $('ring'), trail = $('trail');
+    function drawRing() {
+      const ve = 'vector-effect="non-scaling-stroke"';
+      const sw = Math.max(1.2, L.u * 1.1).toFixed(2), swb = Math.max(1.8, L.u * 1.7).toFixed(2), dash = `${(L.u * 3).toFixed(1)} ${(L.u * 7).toFixed(1)}`;
+      let t = '';
+      for (const [a0, len] of [[-150, 100], [20, 70], [120, 26]]) {
+        for (let a = 0; a <= len; a += 2.5) {
+          const rad = (a0 + a) * Math.PI / 180, long = Math.round(a / 2.5) % 6 === 0, r1 = 110, r2 = long ? 118 : 114;
+          t += `<line ${ve} x1="${(Math.cos(rad) * r1).toFixed(2)}" y1="${(Math.sin(rad) * r1).toFixed(2)}" x2="${(Math.cos(rad) * r2).toFixed(2)}" y2="${(Math.sin(rad) * r2).toFixed(2)}"/>`;
+        }
+        const s0 = a0 * Math.PI / 180, e0 = (a0 + len) * Math.PI / 180;
+        t += `<path ${ve} d="M${(Math.cos(s0) * 107).toFixed(2)} ${(Math.sin(s0) * 107).toFixed(2)}A107 107 0 0 1 ${(Math.cos(e0) * 107).toFixed(2)} ${(Math.sin(e0) * 107).toFixed(2)}"/>`;
+      }
+      ring.innerHTML = `
+        <g stroke-width="${sw}" opacity=".5" stroke-dasharray="${dash}">
+          <line ${ve} x1="-150" y1="0" x2="150" y2="0"/><line ${ve} x1="0" y1="-150" x2="0" y2="150"/></g>
+        <circle ${ve} r="100" stroke-width="${swb}" opacity=".9"/>
+        <circle ${ve} r="103.5" stroke-width="${sw}" opacity=".3"/>
+        <g id="ringRot" stroke-width="${sw}" opacity=".8">${t}</g>
+        <circle ${ve} cx="150" cy="0" r="3" stroke-width="${sw}"/>
+        <circle ${ve} cx="-150" cy="0" r="1.6" stroke-width="${sw}" opacity=".6"/>
+        <path ${ve} d="M0 -7V-2.5M0 2.5V7M-7 0H-2.5M2.5 0H7" stroke-width="${sw}" opacity=".85"/>
+        <defs><path id="ringPath" d="M-127 0A127 127 0 0 1 127 0"/></defs>
+        <text id="ringText" font-family="${FONT.replace(/"/g, "'")}" font-size="7.2" font-weight="650" letter-spacing=".5" fill="currentColor" stroke="none"><textPath href="#ringPath" startOffset="50%" text-anchor="middle"></textPath></text>`;
+      ring.style.width = ring.style.height = (L.D * 1.6) + 'px';
+      trail.innerHTML = [0, 1, 2].map(() => `<circle stroke-width="${sw}" opacity="0"/>`).join('');
+    }
 
-    function connect() {
-      if (es) es.close();
-      status('연결 중...');
-      es = new EventSource(`${BASE}/messages.json`);
-      const seen = () => { lastSignal = Date.now(); };
+    // ================= 메시지 글자 → 아틀라스 =================
+    const slotCanvas = document.createElement('canvas'); slotCanvas.width = slotCanvas.height = SLOT;
+    const sctx = slotCanvas.getContext('2d');
+    const freeSlots = Array.from({ length: GRID * GRID }, (_, i) => i);
+    const hhmm = (t) => { const d = new Date(t || Date.now()); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+    const sizeOf = (text) => { const n = [...text].length; return n <= 14 ? 'l' : n <= 32 ? 'm' : 's'; };
+    const FS_ = { l: 38, m: 25, s: 20 }, LH = { l: 1.17, m: 1.28, s: 1.36 }, WT = { l: 700, m: 650, s: 600 };
+    const spanOf = (m) => (sizeOf(m.text) === 's' ? 2 : 1);
 
-      es.onopen = () => { seen(); status('실시간 연결됨'); };
-      es.onerror = () => {
-        status('연결 끊김, 다시 연결 중...', true);
-        if (es.readyState === EventSource.CLOSED) setTimeout(connect, 3000);
+    function wrap(text, maxW) {
+      const tokens = text.split(/(\s+)/).filter((w) => w.length);
+      const lines = []; let cur = '';
+      const fits = (s) => sctx.measureText(s.trim()).width <= maxW;
+      for (const w of tokens) {
+        if (fits(cur + w)) { cur += w; continue; }
+        if (cur.trim()) { lines.push(cur.trim()); cur = ''; }
+        if (fits(w)) { cur = w.trim() ? w : ''; continue; }
+        for (const ch of [...w]) { if (!fits(cur + ch) && cur.trim()) { lines.push(cur.trim()); cur = ch; } else cur += ch; }
+      }
+      if (cur.trim()) lines.push(cur.trim());
+      return lines;
+    }
+
+    // 보드 좌표 = 줌 1일 때의 화면 px
+    function renderMsg(s, nChars = Infinity) {
+      const m = msgs.get(s.id), u = L.u;
+      const i = s.cells[0], r = Math.floor(i / WC), c = i % WC, span = s.cells.length;
+      const pad = 20 * u, x = c * L.cw + pad, y = r * L.ch + pad;
+      const w = L.cw - pad * 2.2, maxH = span * L.ch - pad * 1.5;
+      const size = sizeOf(m.text), metaFs = Math.max(14, 13 * u);
+      let fit = 1, lines, fs, lh, total;
+      for (; ; fit -= 0.06) {
+        fs = Math.max(18, FS_[size] * u * fit); lh = fs * LH[size];
+        sctx.font = `${WT[size]} ${fs}px ${FONT}`;
+        lines = wrap(m.text, w);
+        total = lines.length * lh + 12 * u + metaFs * 1.4;
+        if (total <= maxH || fit < 0.6) break;
+      }
+      const k = (SLOT - PADS * 2) / Math.max(w, maxH);
+      sctx.setTransform(1, 0, 0, 1, 0, 0);
+      sctx.clearRect(0, 0, SLOT, SLOT);
+      sctx.setTransform(k, 0, 0, k, PADS, PADS);
+      sctx.fillStyle = '#fff'; sctx.textAlign = 'left'; sctx.textBaseline = 'alphabetic';
+      sctx.font = `${WT[size]} ${fs}px ${FONT}`;
+      if ('letterSpacing' in sctx) sctx.letterSpacing = `${(-fs * (size === 'l' ? 0.03 : 0.02)).toFixed(2)}px`;
+      // 타이핑: 앞에서부터 nChars 글자만 그림 (줄바꿈은 전체 글 기준이라 글이 밀리지 않음)
+      let left = nChars, lastX = 0, lastJ = 0;
+      lines.forEach((ln, j) => {
+        if (left <= 0) return;
+        const part = [...ln].slice(0, left).join('');
+        left -= [...ln].length;
+        sctx.fillText(part, 0, j * lh + fs * 0.92);
+        lastX = sctx.measureText(part).width; lastJ = j;
+      });
+      if ('letterSpacing' in sctx) sctx.letterSpacing = '0px';
+      const typingNow = nChars < [...m.text].length;
+      if (typingNow) {   // 커서
+        sctx.fillRect(lastX + fs * 0.08, lastJ * lh + fs * 0.05, Math.max(2, fs * 0.07), fs * 1.05);
+      }
+      const my = lines.length * lh + 12 * u + metaFs;
+      if (!typingNow) {
+      sctx.font = `600 ${metaFs}px ${FONT}`;
+      const name = m.name || '익명';
+      sctx.globalAlpha = 0.78; sctx.fillText(name, 0, my);
+      const nw = sctx.measureText(name).width;
+      sctx.font = `500 ${metaFs}px ${FONT}`; sctx.globalAlpha = 0.5;
+      sctx.fillText(hhmm(m.createdAt), nw + 8 * u, my);
+      }
+      sctx.globalAlpha = 1; sctx.setTransform(1, 0, 0, 1, 0, 0);
+      const sx = s.slot % GRID, sy = Math.floor(s.slot / GRID), kb = k * BSLOT / SLOT;
+      upload(0, slotCanvas, sx * SLOT, sy * SLOT);
+      upload(1, blurCanvas(slotCanvas, BSLOT, BSLOT, BLUR1 * u * kb), sx * BSLOT, sy * BSLOT);
+      upload(2, blurCanvas(slotCanvas, BSLOT, BSLOT, BLUR2 * u * kb), sx * BSLOT, sy * BSLOT);
+      Object.assign(s, { x, y, w, h: total, k, cx: x + w / 2, cy: y + total / 2 });
+    }
+
+    // ================= 메시지 상태 =================
+    const msgs = new Map(), shown = new Map();
+    let archive = [];
+    const focusQueue = [], ripples = [];
+
+    function findCells(span) {
+      const free = [];
+      for (let r = 0; r + span <= WR; r++) for (let c = 0; c < WC; c++) {
+        let ok = true;
+        for (let k = 0; k < span; k++) if (occ[(r + k) * WC + c]) ok = false;
+        if (ok) free.push(r * WC + c);
+      }
+      return free.length ? free[Math.floor(Math.random() * free.length)] : null;
+    }
+    function show(id, { pull = false, delay = 0 } = {}) {
+      const m = msgs.get(id); if (!m || shown.has(id)) return false;
+      const span = spanOf(m);
+      let start = findCells(span), guard = 0;
+      while ((start === null || !freeSlots.length) && guard++ < 40) {
+        const oldest = [...shown.values()].filter((s) => !s.dyingAt && s.id !== P.target).sort((a, b) => a.shownAt - b.shownAt)[0];
+        if (!oldest) break;
+        retire(oldest.id);
+        start = findCells(span);
+      }
+      if (start === null || !freeSlots.length) return false;
+      const cells = Array.from({ length: span }, (_, k) => start + k * WC);
+      cells.forEach((c) => (occ[c] = id));
+      const s = { id, cells, slot: freeSlots.shift(), born: performance.now() + delay, shownAt: Date.now(), dyingAt: 0 };
+      if (pull) { s.typing = { start: 0, n: 0, total: [...m.text].length }; renderMsg(s, 0); }
+      else renderMsg(s);
+      shown.set(id, s);
+      archive = archive.filter((a) => a !== id);
+      if (pull) { focusQueue.push(id); ripples.push({ bx: s.cx, by: s.cy, t0: performance.now() + delay, amp: 0.8 }); }
+      return true;
+    }
+    function retire(id, forget = false) {
+      const s = shown.get(id); if (!s || s.dyingAt) return;
+      s.dyingAt = performance.now();
+      s.cells.forEach((c) => { if (occ[c] === id) occ[c] = null; });
+      setTimeout(() => { shown.delete(id); freeSlots.push(s.slot); }, 1400);
+      if (!forget && msgs.has(id)) archive.push(id);
+    }
+    function fillFromArchive(stagger = true) {
+      const order = [...archive].sort((a, b) => (msgs.get(b)?.createdAt || 0) - (msgs.get(a)?.createdAt || 0));
+      let i = 0;
+      for (const id of order) {
+        if (!freeSlots.length) break;
+        if (findCells(spanOf(msgs.get(id))) === null) continue;
+        show(id, { delay: stagger ? i++ * 90 : 0 });
+      }
+    }
+    function updateCount() { $('count').textContent = String(msgs.size).padStart(4, '0') + ' MESSAGES'; }
+    function addMessage(id, m, live) {
+      if (!m || typeof m.text !== 'string' || !m.text || msgs.has(id)) return;
+      msgs.set(id, { id, name: String(m.name || '익명'), text: m.text, createdAt: m.createdAt || Date.now() });
+      if (live) show(id, { pull: true }); else archive.push(id);
+      updateCount();
+    }
+    function removeMessage(id) {
+      if (!msgs.delete(id)) return;
+      archive = archive.filter((a) => a !== id);
+      retire(id, true);
+      updateCount();
+    }
+
+    // ================= 카메라 + 렌즈 =================
+    // 카메라(cx, cy, z)는 보드를 비추고, 렌즈(x, y)는 화면 위에서 움직인다.
+    const P = {
+      x: 0, y: 0, vx: 0, vy: 0, target: null, mode: 'idle', modeAt: 0, nextIdle: 0, rot: 0, visited: new Map(),
+      cx: 0, cy: 0, cvx: 0, cvy: 0, z: 0.8, zv: 0, lx: 0, ly: 0,
+      s: 0.3, sv: 0, mag: 1, landed: false, hist: [],
+    };
+    let lastHud = null;
+    function pickIdle() {
+      const list = [...shown.values()].filter((s) => !s.dyingAt && performance.now() > s.born);
+      if (!list.length) return null;
+      list.sort((a, b) => (P.visited.get(a.id) || 0) - (P.visited.get(b.id) || 0));
+      const pool = list.slice(0, Math.max(1, Math.ceil(list.length / 4)));
+      return pool[Math.floor(Math.random() * pool.length)].id;
+    }
+    // 초점 정보는 렌즈 테두리를 따라 둘러짐: IN FOCUS · 이름 — 시간 · 07 / 42
+    let ringLabel = '', ringShown = -1;
+    function setHud(id) {
+      if (id === lastHud) return; lastHud = id;
+      const m = msgs.get(id);
+      if (!m) { ringLabel = ''; return; }
+      const order = [...msgs.values()].sort((a, b) => a.createdAt - b.createdAt);
+      const idx = order.findIndex((o) => o.id === id) + 1;
+      ringLabel = `IN FOCUS  ·  ${m.name} — ${hhmm(m.createdAt)}  ·  ${String(idx).padStart(2, '0')} / ${String(msgs.size).padStart(2, '0')}`;
+      ringShown = -1;
+    }
+    function setTarget(id, mode, now) {
+      P.target = id; P.mode = mode; P.modeAt = now; P.landed = false;
+      // 렌즈가 머물 화면 위치를 매번 조금씩 다르게 (화면 가운데 근처)
+      P.lx = L.W * (0.5 + (Math.random() - 0.5) * 0.36);
+      P.ly = L.H * (0.52 + (Math.random() - 0.5) * 0.16);
+      P.sv -= 1.2;
+    }
+
+    const ease = (t) => 1 - Math.pow(1 - Math.min(Math.max(t, 0), 1), 3);
+    // 범위가 뒤집히면(보드가 화면보다 작을 때) 두 끝 사이 어디든 허용
+    const clampRange = (v, a, b) => Math.min(Math.max(v, Math.min(a, b)), Math.max(a, b));
+    const DOF0 = 0.5, DOFR = 1.5;
+    const SWEEP_MS = Number(params.get('sweepms')) || 1900;   // 굴절 스윕 길이
+    const UM = new Float32Array(MAXM * 4), US = new Float32Array(MAXM * 4), UD = new Float32Array(MAXM * 4), UR = new Float32Array(MAXR * 4);
+    let last = performance.now(), frames = 0, fpsT = performance.now();
+
+    function frame(now) {
+      // 프레임이 늦어도 실제 시간만큼 움직이도록 작은 단계로 나눠 계산
+      const realDt = Math.min(0.5, (now - last) / 1000); last = now;
+      const SUB = Math.max(1, Math.ceil(realDt / 0.0167)), dt = realDt / SUB;
+      const { W, H, D, u, q } = L;
+      const BW = WC * L.cw, BH = WR * L.ch;
+
+      // 새 메시지는 타이핑과 굴절 스윕이 끝날 때까지 초점을 붙잡음
+      const cur = shown.get(P.target);
+      const holding = cur && cur.typing && (!cur.typing.done || now < (cur.sweepAt || 0) + SWEEP_MS + 700);
+      if (focusQueue.length && !holding && (P.mode !== 'pull' || now - P.modeAt > 4500)) {
+        const id = focusQueue.shift();
+        if (shown.has(id)) setTarget(id, 'pull', now);
+      }
+      if (P.mode === 'pull' && now - P.modeAt > 8000 && !holding) { P.mode = 'idle'; P.nextIdle = now; }
+      if (P.mode === 'idle' && now >= P.nextIdle) { const id = pickIdle(); if (id && id !== P.target) setTarget(id, 'idle', now); P.nextIdle = now + 7000; }
+      const tgt = shown.get(P.target);
+      if (tgt && !tgt.dyingAt) { P.visited.set(tgt.id, now); setHud(tgt.id); }
+      if (!P.lx) { P.lx = W / 2; P.ly = H / 2; }
+
+      // 줌: 도착하면 줌인, 이동 중이면 줌아웃
+      const zIn = P.mode === 'pull' ? 1.22 : 1.1, zOut = 0.7;
+      const tbx = tgt ? tgt.cx : BW / 2, tby = tgt ? tgt.cy : BH / 2;
+      let camGoalX = tbx - (P.lx - W / 2) / zIn, camGoalY = tby - (P.ly - H / 2) / zIn;
+      {
+        const hw0 = W / 2 / zIn, hh0 = H / 2 / zIn, mx0 = W * 0.45 / zIn, my0 = H * 0.55 / zIn;
+        camGoalX = clampRange(camGoalX, hw0 - mx0, BW - hw0 + mx0);
+        camGoalY = clampRange(camGoalY, hh0 - my0, BH - hh0 + my0);
+      }
+      if (!P.cx) { P.cx = camGoalX; P.cy = camGoalY; }
+      const camDist = Math.hypot(camGoalX - P.cx, camGoalY - P.cy) * P.z;
+      const travel = Math.min(1, camDist / (W * 0.28));
+      const zT = zIn - (zIn - zOut) * (travel * travel * (3 - 2 * travel));
+      for (let i = 0; i < SUB; i++) { P.zv += ((zT - P.z) * 7 - P.zv * 5.2) * dt; P.z += P.zv * dt; }
+
+      // 카메라 팬(트래킹): 부드럽게 따라감
+      const ck = 3.2, cc = 2 * Math.sqrt(ck) * 0.95;
+      for (let i = 0; i < SUB; i++) {
+        P.cvx += ((camGoalX - P.cx) * ck - P.cvx * cc) * dt; P.cvy += ((camGoalY - P.cy) * ck - P.cvy * cc) * dt;
+        P.cx += P.cvx * dt; P.cy += P.cvy * dt;
+      }
+      // 보드 밖으로 너무 나가지 않게
+      const hw = W / 2 / P.z, hh = H / 2 / P.z, mgx = W * 0.45 / P.z, mgy = H * 0.55 / P.z;
+      P.cx = clampRange(P.cx, hw - mgx, BW - hw + mgx);
+      P.cy = clampRange(P.cy, hh - mgy, BH - hh + mgy);
+
+      // 렌즈: 목표 메시지의 현재 화면 위치를 쫓음 + 손떨림
+      let tx = tgt ? (tgt.cx - P.cx) * P.z + W / 2 : W / 2, ty = tgt ? (tgt.cy - P.cy) * P.z + H / 2 : H / 2;
+      tx += Math.sin(now * 0.00051) * 10 * u; ty += Math.cos(now * 0.00067) * 8 * u;
+      const mx = D * 0.5 + 20 * u, myT = 200 * u + D * 0.5, myB = 120 * u + D * 0.5;   // 렌즈가 상단 글·하단 카드와 겹치지 않게
+      tx = Math.min(Math.max(tx, mx), W - mx); ty = Math.min(Math.max(ty, myT), H - myB);
+      if (!P.x) { P.x = tx; P.y = ty; }
+      const kk = 11, kc = 2 * Math.sqrt(kk) * 0.85;
+      for (let i = 0; i < SUB; i++) {
+        P.vx += ((tx - P.x) * kk - P.vx * kc) * dt; P.vy += ((ty - P.y) * kk - P.vy * kc) * dt;
+        P.x += P.vx * dt; P.y += P.vy * dt;
+      }
+      const speed = Math.hypot(P.vx, P.vy) + Math.hypot(P.cvx, P.cvy) * P.z * 0.6;
+      const moving = P.landed ? Math.min(0.25, speed / (2400 * u)) : Math.min(1, travel * 1.4 + speed / (1400 * u));
+
+      // 도착: 뽀용 + 물결
+      if (!P.landed && tgt && ((travel < 0.08 && now - P.modeAt > 500) || now - P.modeAt > 3000)) {
+        P.landed = true; P.landAt = now;
+        P.sv += P.mode === 'pull' ? 5.5 : 3.4;
+        ripples.push({ bx: tgt.cx, by: tgt.cy, t0: now, amp: P.mode === 'pull' ? 1 : 0.55 });
+      }
+      while (ripples.length > MAXR) ripples.shift();
+
+      // 렌즈 크기·배율·유리 세기: 이동 중엔 작고 가벼운 뷰파인더, 도착하면 큰 유리
+      let sT = 1;
+      if (tgt) sT = Math.min(1.3, Math.max(0.9, (Math.hypot(tgt.w, tgt.h) / 2 * P.z * 1.12) / (D / 2)));
+      sT = sT * (1 - moving * 0.48) + Math.sin(now * 0.0012) * 0.02;
+      for (let i = 0; i < SUB; i++) { P.sv += ((sT - P.s) * 90 - P.sv * 7.5) * dt; P.s += P.sv * dt; }
+      const t = (now - P.modeAt) / 1000;
+      const magT = 1 + (1 - moving) * (0.16 + (P.landed ? 0.1 * Math.exp(-3 * Math.max(0, t - 1)) : 0));
+      P.mag += (magT - P.mag) * Math.min(1, realDt * 6);
+      const glass = 0.35 + 0.65 * (1 - moving);
+      let hunt = 0;   // 렌즈 안은 기본적으로 항상 선명
+      if (P.landed) { const ta = (now - P.landAt) / 1000; if (ta < 0.9) hunt = 0.9 * Math.exp(-4 * ta) * Math.abs(Math.sin(ta * 9)); }
+      P.rot += realDt * (3 + moving * 10 + Math.min(20, Math.abs(P.sv) * 4));
+      const R = (D / 2) * Math.max(0.15, P.s);
+
+      // 원형 그리드 오버레이
+      const box = D * 1.6, sc = R / (D / 2);
+      ring.style.transform = `translate3d(${P.x - box / 2}px, ${P.y - box / 2}px, 0) scale(${sc.toFixed(4)})`;
+      ring.style.opacity = (0.6 + 0.4 * (1 - moving)).toFixed(3);
+      const rg = document.getElementById('ringRot'); if (rg) rg.setAttribute('transform', `rotate(${(P.rot % 360).toFixed(2)})`);
+      // 테두리 글자: 초점이 잡히면 한 글자씩 둘러지며 나타나고, 떠나면 사라짐
+      const chars = [...ringLabel];
+      const want = P.landed ? Math.min(chars.length, Math.floor((now - P.landAt - 250) / 32)) : 0;
+      if (want !== ringShown) {
+        ringShown = want;
+        const tp = ring.querySelector('#ringText textPath');
+        if (tp) tp.textContent = chars.slice(0, Math.max(0, want)).join('');
+      }
+
+      // 잔상 링
+      P.hist.push({ t: now, x: P.x, y: P.y, R });
+      while (P.hist.length && now - P.hist[0].t > 260) P.hist.shift();
+      const vis = Math.min(1, Math.hypot(P.vx, P.vy) / (700 * u));
+      [...trail.children].forEach((el, i) => {
+        const h = P.hist[Math.max(0, P.hist.length - 1 - Math.round((i + 1) * P.hist.length / 4))];
+        if (!h) return;
+        el.setAttribute('cx', h.x.toFixed(1)); el.setAttribute('cy', h.y.toFixed(1)); el.setAttribute('r', h.R.toFixed(1));
+        el.setAttribute('opacity', (vis * [0.3, 0.16, 0.07][i]).toFixed(3));
+      });
+
+      // 화면에 보이는 메시지만 셰이더로
+      // 새 메시지: 렌즈가 도착하면 한 글자씩 타이핑 → 끝나면 굴절 스윕
+      for (const s of shown.values()) {
+        const ty = s.typing; if (!ty || ty.done) continue;
+        if (!ty.start && ((P.target === s.id && P.landed && now - P.landAt > 350) || now - s.born > 9000)) ty.start = now;
+        if (!ty.start) continue;
+        const per = Math.min(75, Math.max(28, 2600 / ty.total));
+        const k = Math.min(ty.total, Math.floor((now - ty.start) / per));
+        if (k !== ty.n) { ty.n = k; renderMsg(s, k); }
+        if (k >= ty.total) { ty.done = true; s.sweepAt = now + 150; renderMsg(s); }
+      }
+      let swIdx = -1, swP = 0;
+      let n = 0;
+      const toSX = (bx) => (bx - P.cx) * P.z + W / 2, toSY = (by) => (by - P.cy) * P.z + H / 2;
+      for (const s of shown.values()) {
+        if (n >= MAXM) break;
+        const x0 = toSX(s.x), y0 = toSY(s.y), x1 = toSX(s.x + s.w), y1 = toSY(s.y + s.h);
+        const mg = 60 * u;
+        if (x1 < -mg || y1 < -mg || x0 > W + mg || y0 > H + mg) continue;
+        const age = (now - s.born) / 1000;
+        let arrive = 0, op = 1, bleed = 0;
+        if (age < 0) op = 0;
+        else if (s.typing) { /* 타이핑으로 등장 */ }
+        else if (age < 2.4) { const e = ease(age / 2.4); arrive = 2 * (1 - e); bleed = 16 * (1 - e); op = ease(age / 0.7); }
+        if (s.dyingAt) { const e = Math.min(1, (now - s.dyingAt) / 1300); arrive += 2 * e; bleed += 8 * e; op *= 1 - e; }
+        const dd = Math.hypot((x0 + x1) / 2 - P.x, (y0 + y1) / 2 - P.y);
+        const dof = Math.min(1, Math.max(0, (dd - R * 0.6) / (W * 0.4)));
+        if (s.sweepAt && now > s.sweepAt && now < s.sweepAt + SWEEP_MS) { swIdx = n; swP = (now - s.sweepAt) / SWEEP_MS; }
+        UM.set([s.x, s.y, s.w, s.h], n * 4);
+        US.set([s.slot, s.k, op * (1 - dof * 0.36), bleed * u / P.z], n * 4);
+        UD.set([DOF0 + dof * DOFR + arrive, arrive, 0, 0], n * 4);
+        n++;
+      }
+      UR.fill(0);
+      ripples.forEach((r, i) => {
+        const a = (now - r.t0) / 1000; if (a < 0 || a > 2.6) return;
+        UR.set([toSX(r.bx), toSY(r.by), a * 520 * u, r.amp * 7 * u * Math.exp(-a * 1.4) * Math.min(1, a * 6)], i * 4);
+      });
+
+      const mvx = (P.vx - P.cvx * P.z) * 0.0167 * 2.2, mvy = (P.vy - P.cvy * P.z) * 0.0167 * 2.2;
+      const mvl = Math.hypot(mvx, mvy), mvMax = 14 * u, mk = mvl > mvMax ? mvMax / mvl : 1;
+      gl.uniform2f(U.uRes, W, H); gl.uniform1f(U.uQ, q); gl.uniform1f(U.uU, u);
+      gl.uniform4f(U.uCam, P.cx, P.cy, P.z, 0);
+      gl.uniform4f(U.uSw, swIdx, swP, 0, 0);
+      window.__typ = [...shown.values()].filter((x) => x.typing && (!x.typing.done || (x.sweepAt && now < x.sweepAt + SWEEP_MS))).map((x) => ({ n: x.typing.n, total: x.typing.total, started: !!x.typing.start, sweep: swIdx >= 0 ? +swP.toFixed(2) : -1 }));
+      gl.uniform4f(U.uGrid, L.cw, L.ch, WC, WR);
+      gl.uniform1i(U.uN, n);
+      gl.uniform4fv(U.uM, UM); gl.uniform4fv(U.uS, US); gl.uniform4fv(U.uD, UD); gl.uniform4fv(U.uRip, UR);
+      gl.uniform4f(U.uL, P.x, P.y, R, P.mag);
+      gl.uniform4f(U.uL2, Math.min(2, hunt), 1 + Math.min(2.5, hunt * 0.4 + moving * 1.2 + Math.abs(P.sv) * 0.12), glass, 0);
+      gl.uniform4f(U.uDof, DOF0, DOFR, R * 0.6, W * 0.4);
+      gl.uniform4f(U.uBlur, BLUR1 * u, BLUR2 * u, 0, 0);
+      gl.uniform2f(U.uVel, 0, 0);   // 렌즈 안은 항상 선명하게: 모션 블러 사용 안 함
+      window.__dbg = { cam: [Math.round(P.cx), Math.round(P.cy), +P.z.toFixed(2)], goal: [Math.round(camGoalX), Math.round(camGoalY)], tgt: tgt ? [Math.round(tgt.cx), Math.round(tgt.cy)] : null, lens: [Math.round(P.x), Math.round(P.y)], mode: P.mode, moving: +moving.toFixed(2), landed: P.landed, hunt: +hunt.toFixed(2), rotSpeed: +(3 + moving * 10 + Math.min(20, Math.abs(P.sv) * 4)).toFixed(1) };
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      frames++;
+      if (now - fpsT > 3000) {
+        const fps = frames / ((now - fpsT) / 1000); frames = 0; fpsT = now; window.__fps = fps;
+        if (fps < 40 && quality > 0.7 && !params.has('q')) { quality = Math.max(0.7, +(quality - 0.15).toFixed(2)); layout(); }
+      }
+      requestAnimationFrame(frame);
+    }
+
+    let lastLive = Date.now();
+    setInterval(() => {
+      if (Date.now() - lastLive < 14000 || !archive.length || focusQueue.length) return;
+      const id = archive.shift();
+      if (msgs.has(id)) show(id, { pull: true });
+    }, 14000);
+
+    // ================= 데이터 =================
+    const status = (ok) => $('dot').classList.toggle('bad', !ok);
+    function startFirebase() {
+      let es = null, lastSignal = Date.now(), first = true;
+      const connect = () => {
+        if (es) es.close();
+        es = new EventSource(`${BASE}/messages.json`);
+        const seen = () => (lastSignal = Date.now());
+        es.onopen = () => { seen(); status(true); };
+        es.onerror = () => { status(false); if (es.readyState === EventSource.CLOSED) setTimeout(connect, 3000); };
+        es.addEventListener('keep-alive', seen);
+        es.addEventListener('cancel', () => { status(false); es.close(); });
+        const apply = (path, data, patch) => {
+          seen();
+          if (path === '/') {
+            const entries = Object.entries(data || {});
+            if (!patch) { const next = new Set(entries.map(([id]) => id)); for (const id of [...msgs.keys()]) if (!next.has(id)) removeMessage(id); }
+            for (const [id, m] of entries) m === null ? removeMessage(id) : addMessage(id, m, !first || patch);
+            if (first) { first = false; fillFromArchive(true); }
+            return;
+          }
+          const parts = path.split('/'); if (parts.length > 2) return;
+          if (data === null) removeMessage(parts[1]); else { addMessage(parts[1], data, true); lastLive = Date.now(); }
+        };
+        es.addEventListener('put', (e) => { const d = JSON.parse(e.data); apply(d.path, d.data, false); });
+        es.addEventListener('patch', (e) => { const d = JSON.parse(e.data); apply(d.path, d.data, true); });
       };
-      es.addEventListener('keep-alive', seen);
-      es.addEventListener('put', (e) => { seen(); const d = JSON.parse(e.data); apply(d.path, d.data, false); });
-      es.addEventListener('patch', (e) => { seen(); const d = JSON.parse(e.data); apply(d.path, d.data, true); });
-      es.addEventListener('cancel', () => { status('읽기 권한 없음. 규칙 설정을 확인하세요.', true); es.close(); });
-    }
-
-    if (!BASE.startsWith('https://')) {
-      status('config.js에 데이터베이스 주소를 넣어주세요.', true);
-    } else {
       connect();
-      // 조용히 끊긴 연결 감지
-      setInterval(() => { if (Date.now() - lastSignal > STALE_MS) connect(); }, 15000);
+      setInterval(() => { if (Date.now() - lastSignal > 90000) connect(); }, 15000);
+    }
+    function startDemo() {
+      status(true);
+      const t0 = Date.now() - 1000 * 60 * 120;
+      const seeds = [...MF.samples, ...MF.samples.map(([n, t]) => [n === '익명' ? '익명' : n + ' 친구', t])];
+      seeds.slice(0, 26).forEach(([name, text], i) => addMessage('s' + i, { name, text, createdAt: t0 + i * 240000 }, false));
+      fillFromArchive(true);
+      let k = 0;
+      const live = (name, text) => { addMessage('d' + Date.now() + Math.random(), { name, text, createdAt: Date.now() }, true); lastLive = Date.now(); };
+      try { const bc = new BroadcastChannel('mf-wall'); bc.onmessage = (e) => { if (e.data && e.data.text) live(String(e.data.name || '익명').slice(0, 20), String(e.data.text).slice(0, 140)); }; } catch (_) {}
+      if (!params.has('quiet')) setInterval(() => { const [name, text] = MF.samples[k++ % MF.samples.length]; live(name, text); }, 11000);
     }
 
-    new ResizeObserver(trim).observe(wall);
+    addEventListener('resize', () => { clearTimeout(layout.t); layout.t = setTimeout(layout, 200); });
+    Promise.all(['700 40px', '500 20px'].flatMap((w) => [document.fonts.load(`${w} ${FONT}`, 'Aa가'), document.fonts.load(`${w} ${FONT}`, '한글')])).catch(() => {}).then(() => {
+      layout(); updateCount();
+      DEMO ? startDemo() : startFirebase();
+      requestAnimationFrame(frame);
+    });
   }
   </script>
 </body>

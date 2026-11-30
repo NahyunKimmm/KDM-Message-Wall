@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>Manual Focus — 메시지 관리</title>
+<link rel="icon" href="data:," />
+<link rel="stylesheet" href="mf.css" />
+<style>
+/*
+VOICE: 조용한 운영 도구. 실수하지 않게 또렷하게.
+IDEA: 월에 올라간 메시지 목록을 그대로 보고, 골라서 지우거나 통째로 비운다.
+PICTURE: 목록 자체. 위에 도구 막대, 아래 메시지 행.
+COLOUR and TYPE: 월과 같은 화이트 + 잉크, 위험 동작만 붉은색. Pretendard.
+LAYOUT: 한 열. 로그인 → 도구 막대(검색, 전체 선택, 선택 삭제, 전체 초기화) → 목록.
+*/
+body { background: #f4f5f6; min-height: 100vh; }
+.wrap { max-width: 980px; margin: 0 auto; padding: clamp(20px, 4vw, 48px) max(4vw, 16px) 80px; }
+header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+header .mf-logo { width: 200px; }
+h1 { margin: 12px 0 0; font-size: 26px; letter-spacing: -0.03em; font-weight: 750; }
+.mode { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+button, input { font: inherit; }
+.btn { min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--ink); background: #fff; color: var(--ink); font-weight: 700; font-size: 14.5px; cursor: pointer; }
+.btn.primary { background: var(--ink); color: #fff; }
+.btn.danger { border-color: #c0262d; color: #c0262d; }
+.btn.danger.fill { background: #c0262d; color: #fff; }
+.btn:disabled { opacity: .35; cursor: default; }
+.btn:focus-visible, input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+.card { margin-top: 28px; background: #fff; border-radius: 18px; padding: 24px; box-shadow: 0 0 0 1px rgba(14,15,17,.06), 0 12px 30px rgba(20,22,26,.06); }
+.card h2 { margin: 0 0 6px; font-size: 18px; font-weight: 750; letter-spacing: -0.02em; }
+.card p { margin: 0 0 16px; font-size: 14.5px; line-height: 1.6; color: var(--ink-2); }
+.field { display: flex; gap: 10px; flex-wrap: wrap; }
+.field input[type=password], .field input[type=text] { flex: 1 1 260px; min-height: 46px; padding: 0 14px; border: 1px solid var(--hair); border-radius: 12px; font-size: 16px; background: #fff; }
+.check { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 14px; color: var(--ink-2); }
+.msg-err { min-height: 1.5em; margin-top: 10px; font-size: 14px; font-weight: 600; color: #c0262d; }
+details { margin-top: 14px; font-size: 14px; color: var(--ink-2); }
+details ol { padding-left: 1.2em; line-height: 1.7; margin: 8px 0 0; }
+
+.bar { position: sticky; top: 0; z-index: 3; margin-top: 28px; padding: 14px 0; background: #f4f5f6; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.bar .search { flex: 1 1 220px; min-height: 44px; padding: 0 14px; border: 1px solid var(--hair); border-radius: 999px; background: #fff; font-size: 16px; }
+.bar .grow { flex: 1; }
+.stat { font-size: 14px; font-weight: 650; color: var(--ink-2); white-space: nowrap; }
+
+.list { background: #fff; border-radius: 18px; box-shadow: 0 0 0 1px rgba(14,15,17,.06); overflow: hidden; }
+.row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; padding: 14px 18px 14px 8px; border-top: 1px solid rgba(14,15,17,.06); cursor: pointer; }
+.row:first-child { border-top: 0; }
+.row:hover { background: #fafafa; }
+.row.sel { background: #f1f2f4; }
+.row input { width: 20px; height: 20px; margin: 2px auto 0; accent-color: #0e0f11; cursor: pointer; }
+.row .text { font-size: 16px; font-weight: 600; line-height: 1.45; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.row .meta { grid-column: 2; font-size: 13px; color: var(--mute); font-weight: 550; }
+.row .meta b { color: var(--ink-2); font-weight: 650; margin-right: 8px; }
+.row .del { align-self: center; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--hair); background: #fff; font-size: 13px; font-weight: 650; color: #c0262d; cursor: pointer; }
+.empty { padding: 48px 20px; text-align: center; color: var(--mute); font-weight: 600; }
+.row.new { animation: flash 1.6s ease-out; }
+@keyframes flash { from { background: #fff7d6; } }
+
+dialog { border: 0; border-radius: 18px; padding: 26px; width: min(440px, calc(100vw - 32px)); box-shadow: 0 30px 80px rgba(0,0,0,.25); }
+dialog::backdrop { background: rgba(14,15,17,.35); }
+dialog h3 { margin: 0 0 8px; font-size: 19px; letter-spacing: -0.02em; }
+dialog p { margin: 0 0 16px; font-size: 14.5px; line-height: 1.6; color: var(--ink-2); }
+dialog .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+dialog input { width: 100%; min-height: 46px; padding: 0 14px; border: 1px solid var(--hair); border-radius: 12px; font-size: 16px; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 12px 18px; border-radius: 999px; font-size: 14px; font-weight: 650; opacity: 0; transition: opacity .3s; pointer-events: none; }
+.toast.on { opacity: 1; }
+@media (max-width: 600px) { .row { grid-template-columns: 40px minmax(0, 1fr); } .row .del { grid-column: 2; justify-self: start; margin-top: 6px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><div class="mf-logo" id="logo"></div><h1>메시지 관리</h1></div>
+    <div class="mode" id="mode"></div>
+  </header>
+
+  <section class="card" id="login" hidden>
+    <h2>관리자 확인</h2>
+    <p>Firebase의 데이터베이스 비밀 키를 넣으면 메시지를 지울 수 있어요. 키는 이 기기 밖으로 나가지 않고 Firebase에만 보내져요.</p>
+    <form class="field" id="loginForm">
+      <input type="password" id="key" placeholder="데이터베이스 비밀 키" autocomplete="off" required />
+      <button class="btn primary" type="submit">확인</button>
+    </form>
+    <label class="check"><input type="checkbox" id="remember" checked /> 이 기기에서 기억하기</label>
+    <div class="msg-err" id="loginErr" role="alert"></div>
+    <details>
+      <summary>비밀 키는 어디서 찾나요?</summary>
+      <ol>
+        <li>Firebase 콘솔에서 프로젝트를 열고 왼쪽 위 톱니바퀴 → 프로젝트 설정</li>
+        <li>서비스 계정 탭 → 데이터베이스 비밀번호(Database secrets)</li>
+        <li>비밀번호 옆 표시를 눌러 복사해서 여기에 붙여넣기</li>
+      </ol>
+    </details>
+  </section>
+
+  <section id="admin" hidden>
+    <div class="bar">
+      <input class="search" id="q" type="search" placeholder="내용이나 이름으로 찾기" />
+      <button class="btn" id="all" type="button">전체 선택</button>
+      <button class="btn danger fill" id="delSel" type="button" disabled>선택 삭제</button>
+      <span class="grow"></span>
+      <span class="stat" id="stat"></span>
+      <button class="btn danger" id="reset" type="button">전체 초기화</button>
+      <button class="btn" id="logout" type="button">나가기</button>
+    </div>
+    <div class="list" id="list"></div>
+  </section>
+</div>
+
+<dialog id="dlg">
+  <h3 id="dlgTitle"></h3>
+  <p id="dlgBody"></p>
+  <input id="dlgInput" hidden autocomplete="off" />
+  <div class="actions">
+    <button class="btn" type="button" id="dlgNo">취소</button>
+    <button class="btn danger fill" type="button" id="dlgYes">삭제</button>
+  </div>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="config.js"></script>
+<script src="brand.js"></script>
+<script>
+{
+  const BASE = String(window.WALL_CONFIG?.databaseURL || '').replace(/\/+$/, '');
+  const DEMO = new URLSearchParams(location.search).has('demo') || !BASE.startsWith('https://');
+  const $ = (id) => document.getElementById(id);
+  $('logo').innerHTML = MF.logo; $('logo').style.color = MF.logoColor;
+  $('mode').textContent = DEMO ? '데모 모드 · 실제 데이터에 영향 없음' : BASE.replace('https://', '');
+
+  const store = { get: () => { try { return localStorage.getItem('mfAdminKey') || ''; } catch (_) { return ''; } },
+                  set: (v) => { try { v ? localStorage.setItem('mfAdminKey', v) : localStorage.removeItem('mfAdminKey'); } catch (_) {} } };
+  let KEY = '';
+  const msgs = new Map(), selected = new Set();
+  let es = null, freshIds = new Set();
+
+  const hhmm = (t) => { if (!t) return ''; const d = new Date(t); return `${d.getMonth() + 1}.${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const toast = (t) => { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2200); };
+  const api = (path, opt = {}) => fetch(`${BASE}${path}${path.includes('?') ? '&' : '?'}auth=${encodeURIComponent(KEY)}`, opt);
+
+  // ---------- 로그인 ----------
+  async function verify(key) {
+    if (DEMO) return true;
+    KEY = key;
+    try { const r = await api('/.json?shallow=true'); return r.ok; } catch (_) { return false; }
+  }
+  async function enter(key, remember) {
+    if (!(await verify(key))) { KEY = ''; $('loginErr').textContent = '키가 맞지 않거나 연결할 수 없어요.'; return; }
+    KEY = key; if (remember && !DEMO) store.set(key);
+    $('login').hidden = true; $('admin').hidden = false;
+    start();
+  }
+  $('loginForm').addEventListener('submit', (e) => { e.preventDefault(); $('loginErr').textContent = ''; enter($('key').value.trim(), $('remember').checked); });
+  $('logout').addEventListener('click', () => { store.set(''); KEY = ''; if (es) es.close(); location.reload(); });
+
+  // ---------- 목록 ----------
+  function render() {
+    const q = $('q').value.trim().toLowerCase();
+    const list = [...msgs.values()].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+      .filter((m) => !q || m.text.toLowerCase().includes(q) || m.name.toLowerCase().includes(q));
+    const box = $('list'); box.replaceChildren();
+    if (!list.length) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = msgs.size ? '찾는 메시지가 없어요' : '아직 메시지가 없어요'; box.append(e); }
+    for (const m of list) {
+      const row = document.createElement('div');
+      row.className = 'row' + (selected.has(m.id) ? ' sel' : '') + (freshIds.has(m.id) ? ' new' : '');
+      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = selected.has(m.id); cb.setAttribute('aria-label', '선택');
+      const text = document.createElement('div'); text.className = 'text'; text.textContent = m.text;
+      const del = document.createElement('button'); del.className = 'del'; del.type = 'button'; del.textContent = '삭제';
+      const meta = document.createElement('div'); meta.className = 'meta';
+      const nm = document.createElement('b'); nm.textContent = m.name; meta.append(nm, hhmm(m.createdAt));
+      row.append(cb, text, del, meta);
+      const toggle = () => { selected.has(m.id) ? selected.delete(m.id) : selected.add(m.id); render(); };
+      row.addEventListener('click', (e) => { if (e.target === del) return; if (e.target !== cb) toggle(); else toggle(); });
+      del.addEventListener('click', () => confirmDelete([m.id]));
+      box.append(row);
+    }
+    freshIds.clear();
+    for (const id of [...selected]) if (!msgs.has(id)) selected.delete(id);
+    $('stat').textContent = `${msgs.size}개${selected.size ? ` · ${selected.size}개 선택` : ''}`;
+    $('delSel').disabled = !selected.size;
+    $('delSel').textContent = selected.size ? `선택 삭제 (${selected.size})` : '선택 삭제';
+    $('all').textContent = list.length && list.every((m) => selected.has(m.id)) ? '선택 해제' : '전체 선택';
+    $('reset').disabled = !msgs.size;
+  }
+  $('q').addEventListener('input', render);
+  $('all').addEventListener('click', () => {
+    const q = $('q').value.trim().toLowerCase();
+    const list = [...msgs.values()].filter((m) => !q || m.text.toLowerCase().includes(q) || m.name.toLowerCase().includes(q));
+    const allOn = list.length && list.every((m) => selected.has(m.id));
+    list.forEach((m) => (allOn ? selected.delete(m.id) : selected.add(m.id)));
+    render();
+  });
+
+  const put = (id, m) => { if (m && typeof m.text === 'string') msgs.set(id, { id, name: String(m.name || '익명'), text: m.text, createdAt: m.createdAt || 0 }); };
+  function start() {
+    if (DEMO) {
+      MF.samples.forEach(([name, text], i) => put('s' + i, { name, text, createdAt: Date.now() - (MF.samples.length - i) * 300000 }));
+      render(); return;
+    }
+    let first = true;
+    const connect = () => {
+      es = new EventSource(`${BASE}/messages.json`);
+      const apply = (path, data, patch) => {
+        if (path === '/') {
+          if (!patch) msgs.clear();
+          for (const [id, m] of Object.entries(data || {})) { if (m === null) msgs.delete(id); else { if (!first) freshIds.add(id); put(id, m); } }
+          first = false;
+        } else {
+          const id = path.split('/')[1]; if (path.split('/').length > 2) return;
+          if (data === null) msgs.delete(id); else { freshIds.add(id); put(id, data); }
+        }
+        render();
+      };
+      es.addEventListener('put', (e) => { const d = JSON.parse(e.data); apply(d.path, d.data, false); });
+      es.addEventListener('patch', (e) => { const d = JSON.parse(e.data); apply(d.path, d.data, true); });
+      es.onerror = () => { if (es.readyState === EventSource.CLOSED) setTimeout(connect, 3000); };
+    };
+    connect();
+  }
+
+  // ---------- 삭제 · 초기화 ----------
+  function ask({ title, body, yes, typeToConfirm }) {
+    return new Promise((resolve) => {
+      const d = $('dlg'), inp = $('dlgInput'), yesBtn = $('dlgYes');
+      $('dlgTitle').textContent = title; $('dlgBody').textContent = body; yesBtn.textContent = yes;
+      inp.hidden = !typeToConfirm; inp.value = ''; inp.placeholder = typeToConfirm ? `‘${typeToConfirm}’ 입력` : '';
+      yesBtn.disabled = !!typeToConfirm;
+      inp.oninput = () => { yesBtn.disabled = inp.value.trim() !== typeToConfirm; };
+      const done = (v) => { d.close(); resolve(v); };
+      $('dlgNo').onclick = () => done(false); yesBtn.onclick = () => done(true);
+      d.oncancel = () => resolve(false);
+      d.showModal(); (typeToConfirm ? inp : $('dlgNo')).focus();
+    });
+  }
+  async function removeIds(ids) {
+    if (DEMO) { ids.forEach((id) => msgs.delete(id)); return true; }
+    const body = Object.fromEntries(ids.map((id) => [id, null]));
+    const r = await api('/messages.json', { method: 'PATCH', body: JSON.stringify(body) });
+    if (r.ok) ids.forEach((id) => msgs.delete(id));
+    return r.ok;
+  }
+  async function confirmDelete(ids) {
+    const one = ids.length === 1 ? msgs.get(ids[0]) : null;
+    const ok = await ask({
+      title: ids.length === 1 ? '이 메시지를 삭제할까요?' : `${ids.length}개 메시지를 삭제할까요?`,
+      body: (one ? `“${one.text.slice(0, 60)}${one.text.length > 60 ? '…' : ''}” — ` : '') + '삭제하면 월에서 바로 사라지고 되돌릴 수 없어요.',
+      yes: '삭제',
+    });
+    if (!ok) return;
+    try { if (await removeIds(ids)) { ids.forEach((id) => selected.delete(id)); toast(`${ids.length}개 삭제했어요`); } else toast('삭제하지 못했어요. 키를 확인해주세요.'); }
+    catch (_) { toast('연결이 불안정해요. 다시 시도해주세요.'); }
+    render();
+  }
+  $('delSel').addEventListener('click', () => confirmDelete([...selected]));
+  $('reset').addEventListener('click', async () => {
+    const ok = await ask({ title: '모든 메시지를 지울까요?', body: `지금 있는 ${msgs.size}개 메시지가 전부 지워지고 월이 비어요. 되돌릴 수 없어요.`, yes: '전체 초기화', typeToConfirm: '초기화' });
+    if (!ok) return;
+    try {
+      if (DEMO) msgs.clear();
+      else { const r = await api('/messages.json', { method: 'DELETE' }); if (!r.ok) { toast('초기화하지 못했어요. 키를 확인해주세요.'); return; } msgs.clear(); }
+      selected.clear(); toast('전체 초기화했어요'); render();
+    } catch (_) { toast('연결이 불안정해요. 다시 시도해주세요.'); }
+  });
+
+  // ---------- 시작 ----------
+  if (DEMO) enter('', false);
+  else { const saved = store.get(); if (saved) enter(saved, true); else $('login').hidden = false; }
+}
+</script>
+</body>
+</html>
