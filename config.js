@@ -7,5 +7,5 @@ window.WALL_CONFIG = {
   databaseURL: "https://kdm-message-wall-default-rtdb.asia-southeast1.firebasedatabase.app",
 
   // QR이 가리킬 입력 페이지 주소. 비워두면 자동으로 이 사이트의 첫 페이지를 씁니다.
-  formURL: "",
+  formURL: "https://nahyunkimmm.github.io/KDM-Message-Wall/",
 };
