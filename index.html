@@ -19,12 +19,15 @@ html, body { min-height: 100%; }
 body {
   min-height: 100dvh;
   padding: max(20px, env(safe-area-inset-top)) 22px max(24px, env(safe-area-inset-bottom));
-  background:
-    radial-gradient(ellipse 90% 60% at 50% 42%, var(--paper-hi) 0%, var(--paper) 60%, var(--paper-lo) 100%);
+  background: transparent;
   display: flex; flex-direction: column; align-items: stretch;
-  overflow-x: clip;
+  overflow-x: hidden; position: relative;
 }
-.bg-grid { position: fixed; inset: 0; pointer-events: none; color: var(--ink); opacity: .28; }
+html { background: var(--paper-lo); overflow-x: hidden; overscroll-behavior: none; }
+/* 키보드·스크롤에도 배경이 끊기지 않게: 화면에 고정된 넉넉한 배경 레이어 */
+body::before { content: ""; position: fixed; inset: -40vh -30vw; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse 60% 40% at 50% 46%, var(--paper-hi) 0%, var(--paper) 60%, var(--paper-lo) 100%); }
+.bg-grid { position: fixed; inset: -40vh 0; pointer-events: none; color: var(--ink); opacity: .28; }
 .bg-grid .cross { position: absolute; transform: translate(-50%, -50%); }
 
 header { position: relative; display: flex; justify-content: center; padding-top: 6px; }
@@ -142,7 +145,7 @@ body.step1 body.step1 .lens-wrap:not(.focused) textarea:placeholder-shown { filt
     function grid() {
       const w = innerWidth, h = innerHeight, step = Math.max(96, w / 4);
       let s = '';
-      for (let y = step * 0.55; y < h; y += step) for (let x = w / 2 - Math.floor(w / 2 / step) * step; x < w; x += step) s += `<span class="cross" style="left:${x}px;top:${y}px">${MF.cross(14, 1)}</span>`;
+      const off = h * 0.4; for (let y = step * 0.55 - Math.ceil(off / step) * step; y < h + off; y += step) for (let x = w / 2 - Math.floor(w / 2 / step) * step; x < w; x += step) s += `<span class="cross" style="left:${x}px;top:${y + off}px">${MF.cross(14, 1)}</span>`;
       $('bgGrid').innerHTML = s;
       // 로고를 1·2번째 그리드 줄 사이 정중앙에
       const hdr = document.querySelector('header'); hdr.style.paddingTop = '0px';
