@@ -111,7 +111,7 @@ body.step1 body.step1 .lens-wrap:not(.focused) textarea:placeholder-shown { filt
     </div>
 
     <div class="fields" id="fields">
-      <button class="send" id="send" type="button"><span id="sendLabel">Done</span> <span id="sendCross"></span></button>
+      <button class="send" id="send" type="button"><span id="sendLabel">Done</span></button>
       <div id="status" role="status"></div>
     </div>
 
@@ -135,7 +135,6 @@ body.step1 body.step1 .lens-wrap:not(.focused) textarea:placeholder-shown { filt
     const textEl = $('text'), nameEl = $('name'), sendBtn = $('send'), statusEl = $('status'), wrap = $('lensWrap');
 
     $('logo').innerHTML = MF.logo; $('logo').style.color = MF.logoColor;
-    $('sendCross').innerHTML = MF.cross(14, 1.6); $('sendCross').style.color = '#fff';
     $('doneCross').innerHTML = MF.cross(26, 1.2);
 
     // 배경 + 그리드
