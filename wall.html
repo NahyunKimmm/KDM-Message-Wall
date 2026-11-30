@@ -29,13 +29,14 @@ body.fixed { background: #000; }
 .bl { left: calc(var(--u) * 60); bottom: calc(var(--u) * 50); font-size: max(15px, calc(var(--u) * 14)); line-height: 1.4; font-weight: 700; letter-spacing: -0.005em; }
 .bl span { display: block; font-weight: 500; color: var(--ink-2); }
 
-.tr { right: calc(var(--u) * 60); top: calc(var(--u) * 46); display: flex; align-items: flex-start; gap: calc(var(--u) * 22); }
+.tr { right: calc(var(--u) * 60); top: calc(var(--u) * 46); display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 12); }
 .tr .qr { width: calc(var(--u) * 150); height: calc(var(--u) * 150); background: #fff; padding: calc(var(--u) * 8); border-radius: calc(var(--u) * 12); box-shadow: 0 0 0 1px rgba(14,15,17,.06); box-sizing: border-box; }
 .tr .qr svg { width: 100%; height: 100%; display: block; }
-.tr .txt { text-align: right; font-size: calc(var(--u) * 24); line-height: calc(var(--u) * 32.74); font-weight: 700; letter-spacing: -0.02em; }
+.tr .txt { text-align: center; white-space: nowrap; font-size: max(15px, calc(var(--u) * 18)); line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; }
 
-.br { right: calc(var(--u) * 60); bottom: calc(var(--u) * 48); text-align: right; }
-.br .kdm-logo { width: calc(var(--u) * 170); margin-left: auto; }
+.br { right: calc(var(--u) * 60); bottom: calc(var(--u) * 50); text-align: right; }
+.br .kdm-logo { height: calc(max(15px, calc(var(--u) * 14)) * 2.8); aspect-ratio: 806 / 177; margin-left: auto; }
+.br .kdm-logo svg { width: 100%; height: 100%; }
 .br .count { margin-top: calc(var(--u) * 11); font-size: max(14px, calc(var(--u) * 12)); font-weight: 600; color: var(--ink-2); display: flex; justify-content: flex-end; align-items: center; gap: calc(var(--u) * 8); }
 .br .dot { width: calc(var(--u) * 7); height: calc(var(--u) * 7); border-radius: 50%; background: var(--ink); }
 .br .dot.bad { background: transparent; box-shadow: inset 0 0 0 1.5px var(--ink); animation: blink 1s steps(2) infinite; }
@@ -54,8 +55,8 @@ body.fixed { background: #000; }
   <div class="ui bl">2026.12.10 THU — 12.12 SAT<span>Korea Design Membership 1st Exhibition</span></div>
 
   <div class="ui tr">
-    <div class="txt">Scan to leave a message</div>
     <div class="qr" id="qr"></div>
+    <div class="txt">Leave a message</div>
   </div>
   <div class="ui br">
     <div class="kdm-logo" id="kdm"></div>
@@ -558,7 +559,7 @@ body.fixed { background: #000; }
       // 렌즈: 목표 메시지의 현재 화면 위치를 쫓음 + 손떨림
       let tx = tgt ? (tgt.cx - P.cx) * P.z + W / 2 : W / 2, ty = tgt ? (tgt.cy - P.cy) * P.z + H / 2 : H / 2;
       tx += Math.sin(now * 0.00051) * 10 * u; ty += Math.cos(now * 0.00067) * 8 * u;
-      const mx = D * 0.5 + 20 * u, myT = 215 * u + D * 0.5, myB = 120 * u + D * 0.5;   // 렌즈가 상단 글·하단 카드와 겹치지 않게
+      const mx = D * 0.5 + 20 * u, myT = 260 * u + D * 0.5, myB = 120 * u + D * 0.5;   // 렌즈가 상단 글·하단 카드와 겹치지 않게
       tx = Math.min(Math.max(tx, mx), W - mx); ty = Math.min(Math.max(ty, myT), H - myB);
       if (!P.x) { P.x = tx; P.y = ty; }
       const kk = 11, kc = 2 * Math.sqrt(kk) * 0.85;

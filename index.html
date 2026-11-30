@@ -143,6 +143,10 @@ body.step1 body.step1 .lens-wrap:not(.focused) textarea:placeholder-shown { filt
       let s = '';
       for (let y = step * 0.55; y < h; y += step) for (let x = w / 2 - Math.floor(w / 2 / step) * step; x < w; x += step) s += `<span class="cross" style="left:${x}px;top:${y}px">${MF.cross(14, 1)}</span>`;
       $('bgGrid').innerHTML = s;
+      // 로고를 1·2번째 그리드 줄 사이 정중앙에
+      const hdr = document.querySelector('header'); hdr.style.paddingTop = '0px';
+      const top = hdr.getBoundingClientRect().top + scrollY, lh = $('logo').offsetHeight;
+      hdr.style.paddingTop = Math.max(0, step * 1.05 - lh / 2 - top) + 'px';
     }
     grid(); addEventListener('resize', grid);
 
