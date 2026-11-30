@@ -153,17 +153,22 @@ body.step1 body.step1 .lens-wrap:not(.focused) textarea:placeholder-shown { filt
       const w = innerWidth, h = innerHeight, step = Math.max(96, w / 4);
       let s = '';
       const off = h * 0.4; for (let y = step * 0.55 - Math.ceil(off / step) * step; y < h + off; y += step) for (let x = w / 2 - Math.floor(w / 2 / step) * step; x < w; x += step) s += `<span class="cross" style="left:${x}px;top:${y + off}px">${MF.cross(14, 1)}</span>`;
-      $('bgGrid').innerHTML = s;
-      // 로고를 1·2번째 그리드 줄 사이 정중앙에
-      const hdr = document.querySelector('header'); hdr.style.paddingTop = '0px';
+      const hdr = document.querySelector('header'), ns = $('nameStep'), s1 = document.body.classList.contains('step1');
+      hdr.style.paddingTop = '0px'; ns.style.marginTop = '0px';
       const top = hdr.getBoundingClientRect().top + scrollY, lh = $('logo').offsetHeight;
-      hdr.style.paddingTop = document.body.classList.contains('step2') ? '6px' : Math.max(0, step * 1.05 - lh / 2 - top) + 'px';
-      // 이름 인풋: 그리드 2·3번째 줄 사이 정중앙 (키보드에 가리지 않는 상단 영역)
-      const ns = $('nameStep'); ns.style.marginTop = '0px';
-      if (document.body.classList.contains('step1')) {
+      if (s1) {
+        // 이름 단계: 로고 + 인풋을 한 덩어리로 화면 중앙 살짝 위에, 덩어리 주변 그리드는 비움
+        const gap = 30, ih = ns.offsetHeight, gh = lh + gap + ih;
+        const gTop = Math.round(h * 0.46 - gh / 2);
+        hdr.style.paddingTop = Math.max(0, gTop - top) + 'px';
         const r = ns.getBoundingClientRect();
-        ns.style.marginTop = Math.max(0, step * 2.05 - (r.top + scrollY + r.height / 2)) + 'px';
+        ns.style.marginTop = Math.max(0, gTop + lh + gap - (r.top + scrollY)) + 'px';
+        const lo = gTop - 44, hi = gTop + gh + 44;
+        s = s.replace(/<span class="cross" style="left:[^;]+;top:([\d.-]+)px">.*?<\/span>/g, (m, t) => { const y = +t - off; return (y > lo && y < hi) ? '' : m; });
+      } else {
+        hdr.style.paddingTop = '6px';
       }
+      $('bgGrid').innerHTML = s;
     }
     grid(); addEventListener('resize', grid);
 
