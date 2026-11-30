@@ -180,9 +180,24 @@ body.step1 body.step1 .lens-wrap:not(.focused) textarea:placeholder-shown { filt
       document.body.classList.toggle('step1', n === 1); document.body.classList.toggle('step2', n === 2);
       label.textContent = n === 1 ? 'Done' : 'Leave message';
       statusEl.textContent = '';
-      update();
+      update(); fitLens();
       setTimeout(() => (n === 1 ? nameEl : textEl).focus(), 350);
     }
+    // 렌즈(눈금 링·포인터 포함)가 로고와 겹치지 않도록 남는 높이에 맞춰 지름 조절
+    function fitLens() {
+      wrap.style.width = ''; wrap.style.removeProperty('--d');
+      if (step !== 2) return;
+      const logoB = $('logo').getBoundingClientRect().bottom + 14;
+      let d = wrap.offsetWidth;
+      for (let i = 0; i < 6; i++) {
+        const r = wrap.getBoundingClientRect(), cy = r.top + r.height / 2;
+        const over = logoB - (cy - d * 0.5 - d * 0.14);
+        if (over <= 0.5) break;
+        d = Math.max(200, d - over * 1.6);
+        wrap.style.width = d + 'px'; wrap.style.setProperty('--d', d + 'px');
+      }
+    }
+    addEventListener('resize', () => fitLens());
     nameEl.addEventListener('input', update);
     nameEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); goStep(2); } });
     textEl.addEventListener('input', () => { pendingId = null; label.textContent = 'Leave message'; update(); });
