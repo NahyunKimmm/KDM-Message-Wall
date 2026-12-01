@@ -42,6 +42,14 @@ details ol { padding-left: 1.2em; line-height: 1.7; margin: 8px 0 0; }
 .bar { position: sticky; top: 0; z-index: 3; margin-top: 28px; padding: 14px 0; background: #f4f5f6; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .bar .search { flex: 1 1 220px; min-height: 44px; padding: 0 14px; border: 1px solid var(--hair); border-radius: 999px; background: #fff; font-size: 16px; }
 .bar .grow { flex: 1; }
+.btn.spot { background: var(--ink); color: #fff; }
+.spotbar { margin: 4px 0 14px; padding: 14px 18px; border-radius: 18px; background: #0e0f11; color: #fff; display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+.spotbar .dot { width: 9px; height: 9px; border-radius: 50%; background: #ff4d4f; box-shadow: 0 0 0 4px rgba(255,77,79,.25); }
+.spotbar .lbl { font-weight: 700; font-size: 14.5px; }
+.spotbar .sub { font-size: 13px; color: rgba(255,255,255,.65); flex: 1 1 200px; }
+.spotbar select { min-height: 36px; border-radius: 999px; border: 1px solid rgba(255,255,255,.35); background: transparent; color: #fff; padding: 0 12px; font: inherit; font-size: 13.5px; }
+.spotbar .btn { min-height: 36px; border-color: #fff; background: #fff; color: #0e0f11; }
+.row.onwall { box-shadow: inset 4px 0 0 #ff4d4f; }
 .stat { font-size: 14px; font-weight: 650; color: var(--ink-2); white-space: nowrap; }
 
 .list { background: #fff; border-radius: 18px; box-shadow: 0 0 0 1px rgba(14,15,17,.06); overflow: hidden; }
@@ -99,11 +107,18 @@ dialog input { width: 100%; min-height: 46px; padding: 0 14px; border: 1px solid
     <div class="bar">
       <input class="search" id="q" type="search" placeholder="내용이나 이름으로 찾기" />
       <button class="btn" id="all" type="button">전체 선택</button>
+      <button class="btn spot" id="spotSel" type="button" disabled>월에 띄우기</button>
       <button class="btn danger fill" id="delSel" type="button" disabled>선택 삭제</button>
       <span class="grow"></span>
       <span class="stat" id="stat"></span>
       <button class="btn danger" id="reset" type="button">전체 초기화</button>
       <button class="btn" id="logout" type="button">나가기</button>
+    </div>
+    <div class="spotbar" id="spotbar" hidden>
+      <span class="dot"></span><span class="lbl" id="spotLbl">월에 띄우는 중</span>
+      <span class="sub" id="spotSub"></span>
+      <select id="spotDur" aria-label="한 메시지당 시간"><option value="8">8초씩</option><option value="12" selected>12초씩</option><option value="20">20초씩</option><option value="30">30초씩</option></select>
+      <button class="btn" id="spotOff" type="button">내리기 (원래대로)</button>
     </div>
     <div class="list" id="list"></div>
   </section>
@@ -164,7 +179,7 @@ dialog input { width: 100%; min-height: 46px; padding: 0 14px; border: 1px solid
     if (!list.length) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = msgs.size ? '찾는 메시지가 없어요' : '아직 메시지가 없어요'; box.append(e); }
     for (const m of list) {
       const row = document.createElement('div');
-      row.className = 'row' + (selected.has(m.id) ? ' sel' : '') + (freshIds.has(m.id) ? ' new' : '');
+      row.className = 'row' + (spot.ids.includes(m.id) ? ' onwall' : '') + (selected.has(m.id) ? ' sel' : '') + (freshIds.has(m.id) ? ' new' : '');
       const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = selected.has(m.id); cb.setAttribute('aria-label', '선택');
       const text = document.createElement('div'); text.className = 'text'; text.textContent = m.text;
       const del = document.createElement('button'); del.className = 'del'; del.type = 'button'; del.textContent = '삭제';
@@ -180,6 +195,9 @@ dialog input { width: 100%; min-height: 46px; padding: 0 14px; border: 1px solid
     for (const id of [...selected]) if (!msgs.has(id)) selected.delete(id);
     $('stat').textContent = `${msgs.size}개${selected.size ? ` · ${selected.size}개 선택` : ''}`;
     $('delSel').disabled = !selected.size;
+    $('spotSel').disabled = !selected.size;
+    $('spotSel').textContent = selected.size ? `월에 띄우기 (${selected.size})` : '월에 띄우기';
+    renderSpot();
     $('delSel').textContent = selected.size ? `선택 삭제 (${selected.size})` : '선택 삭제';
     $('all').textContent = list.length && list.every((m) => selected.has(m.id)) ? '선택 해제' : '전체 선택';
     $('reset').disabled = !msgs.size;
@@ -195,6 +213,7 @@ dialog input { width: 100%; min-height: 46px; padding: 0 14px; border: 1px solid
 
   const put = (id, m) => { if (m && typeof m.text === 'string') msgs.set(id, { id, name: String(m.name || '익명'), text: m.text, createdAt: m.createdAt || 0 }); };
   function start() {
+    loadSpot();
     if (DEMO) {
       MF.samples.forEach(([name, text], i) => put('s' + i, { name, text, createdAt: Date.now() - (MF.samples.length - i) * 300000 }));
       render(); return;
@@ -218,6 +237,48 @@ dialog input { width: 100%; min-height: 46px; padding: 0 14px; border: 1px solid
       es.onerror = () => { if (es.readyState === EventSource.CLOSED) setTimeout(connect, 3000); };
     };
     connect();
+  }
+
+  // ---------- 스포트라이트: 고른 메시지를 월 가운데에 차례로 ----------
+  let spot = { ids: [], dur: 12 };
+  let bc = null; try { bc = new BroadcastChannel('mf-wall'); } catch (_) {}
+  function renderSpot() {
+    const on = spot.ids.length > 0;
+    $('spotbar').hidden = !on;
+    if (!on) return;
+    const n = spot.ids.filter((id) => msgs.has(id)).length;
+    $('spotLbl').textContent = `월에 띄우는 중 · ${n}개`;
+    $('spotSub').textContent = n > 1 ? '선택한 순서대로 화면 가운데에서 돌아가며 보여줘요' : '화면 가운데에 고정해서 보여줘요';
+    $('spotDur').value = String(spot.dur);
+  }
+  // 월(공개 화면)이 스포트라이트 값을 읽을 수 있게 규칙에 한 줄 추가 (처음 한 번만)
+  async function ensureSpotRule() {
+    try { const r = await fetch(`${BASE}/spotlight.json`); if (r.ok) return true; } catch (_) { return false; }
+    try {
+      const r = await api('/.settings/rules.json'); if (!r.ok) return false;
+      const rules = await r.json();
+      (rules.rules ||= {}).spotlight = { '.read': true };
+      const w = await api('/.settings/rules.json', { method: 'PUT', body: JSON.stringify(rules) });
+      return w.ok;
+    } catch (_) { return false; }
+  }
+  async function setSpot(ids, dur) {
+    const value = ids.length ? { ids, dur, at: DEMO ? Date.now() : { '.sv': 'timestamp' } } : null;
+    if (DEMO) { if (bc) bc.postMessage({ type: 'spotlight', value }); spot = { ids, dur }; render(); return true; }
+    if (ids.length && !(await ensureSpotRule())) { toast('월 설정을 바꾸지 못했어요. 키를 확인해주세요.'); return false; }
+    const r = await api('/spotlight.json', ids.length ? { method: 'PUT', body: JSON.stringify(value) } : { method: 'DELETE' });
+    if (!r.ok) { toast('월에 반영하지 못했어요. 다시 시도해주세요.'); return false; }
+    spot = { ids, dur }; render(); return true;
+  }
+  $('spotSel').addEventListener('click', async () => {
+    const ids = [...selected].filter((id) => msgs.has(id));
+    if (await setSpot(ids, Number($('spotDur').value) || 12)) { selected.clear(); render(); toast(`${ids.length}개를 월 가운데에 띄웠어요`); }
+  });
+  $('spotOff').addEventListener('click', async () => { if (await setSpot([], spot.dur)) toast('원래 흐름으로 돌아갔어요'); });
+  $('spotDur').addEventListener('change', () => { if (spot.ids.length) setSpot(spot.ids, Number($('spotDur').value) || 12); });
+  async function loadSpot() {
+    if (DEMO) return;
+    try { const r = await api('/spotlight.json'); const v = r.ok ? await r.json() : null; spot = { ids: (v && v.ids) || [], dur: (v && v.dur) || 12 }; render(); } catch (_) {}
   }
 
   // ---------- 삭제 · 초기화 ----------

@@ -509,6 +509,15 @@ body.fixed { background: #000; }
       ringLabel = `IN FOCUS  ·  ${m.name} — ${hhmm(m.createdAt)}  ·  ${String(idx).padStart(2, '0')} / ${String(msgs.size).padStart(2, '0')}`;
       ringShown = -1;
     }
+    // ================= 스포트라이트 (어드민에서 고른 메시지를 화면 가운데에 차례로) =================
+    const SPOT = { ids: [], dur: 12000, i: -1, at: 0 };
+    function applySpotlight(v) {
+      const ids = v && Array.isArray(v.ids) ? v.ids.filter((x) => typeof x === 'string').slice(0, 50) : [];
+      const was = SPOT.ids.length;
+      SPOT.ids = ids; SPOT.dur = Math.min(60, Math.max(4, Number(v && v.dur) || 12)) * 1000; SPOT.i = -1; SPOT.at = 0;
+      if (!ids.length && was) { P.mode = 'idle'; P.nextIdle = performance.now() + 600; }
+    }
+    window.__spot = SPOT;
     function setTarget(id, mode, now) {
       P.target = id; P.mode = mode; P.modeAt = now; P.landed = false;
       // 렌즈가 머물 화면 위치를 매번 조금씩 다르게 (화면 가운데 근처)
@@ -535,18 +544,32 @@ body.fixed { background: #000; }
       // 새 메시지는 타이핑과 굴절 스윕이 끝날 때까지 초점을 붙잡음
       const cur = shown.get(P.target);
       const holding = cur && cur.typing && (!cur.typing.done || now < (cur.sweepAt || 0) + SWEEP_MS + 700);
-      if (focusQueue.length && !holding && (P.mode !== 'pull' || now - P.modeAt > 4500)) {
+      let spotOn = false;
+      if (SPOT.ids.length) {
+        const live = SPOT.ids.filter((id) => msgs.has(id));
+        if (live.length) {
+          spotOn = true;
+          if (P.mode !== 'spot' || now - SPOT.at > SPOT.dur || !shown.has(P.target)) {
+            SPOT.i = (SPOT.i + 1) % live.length;
+            const id = live[SPOT.i];
+            if (!shown.has(id)) show(id);
+            if (shown.has(id)) { setTarget(id, 'spot', now); P.lx = W / 2; P.ly = H * 0.52; SPOT.at = now; }
+          }
+        }
+      }
+      if (!spotOn && P.mode === 'spot') { P.mode = 'idle'; P.nextIdle = now; }
+      if (!spotOn && focusQueue.length && !holding && (P.mode !== 'pull' || now - P.modeAt > 4500)) {
         const id = focusQueue.shift();
         if (shown.has(id)) setTarget(id, 'pull', now);
       }
       if (P.mode === 'pull' && now - P.modeAt > 8000 && !holding) { P.mode = 'idle'; P.nextIdle = now; }
-      if (P.mode === 'idle' && now >= P.nextIdle) { const id = pickIdle(); if (id && id !== P.target) setTarget(id, 'idle', now); P.nextIdle = now + 7000; }
+      if (!spotOn && P.mode === 'idle' && now >= P.nextIdle) { const id = pickIdle(); if (id && id !== P.target) setTarget(id, 'idle', now); P.nextIdle = now + 7000; }
       const tgt = shown.get(P.target);
       if (tgt && !tgt.dyingAt) { if (P.visited.get(tgt.id) !== P.landStamp) { (P.visits ||= new Map()).set(tgt.id, (P.visits.get(tgt.id) || 0) + 1); } P.visited.set(tgt.id, now); P.landStamp = now; setHud(tgt.id); }
       if (!P.lx) { P.lx = W / 2; P.ly = H / 2; }
 
       // 줌: 도착하면 줌인, 이동 중이면 줌아웃
-      const zIn = P.mode === 'pull' ? 1.6 : 1.42, zOut = 0.72;
+      const zIn = P.mode === 'spot' ? 1.8 : P.mode === 'pull' ? 1.6 : 1.42, zOut = 0.72;
       const tbx = tgt ? tgt.cx : BW / 2, tby = tgt ? tgt.cy : BH / 2;
       let camGoalX = tbx - (P.lx - W / 2) / zIn, camGoalY = tby - (P.ly - H / 2) / zIn;
       {
@@ -733,6 +756,17 @@ body.fixed { background: #000; }
       };
       connect();
       setInterval(() => { if (Date.now() - lastSignal > 90000) connect(); }, 15000);
+      // 스포트라이트 구독
+      let ses = null;
+      const spotConnect = () => {
+        if (ses) ses.close();
+        ses = new EventSource(`${BASE}/spotlight.json`);
+        const refetch = () => fetch(`${BASE}/spotlight.json`).then((r) => r.ok ? r.json() : null).then(applySpotlight).catch(() => {});
+        ses.addEventListener('put', refetch); ses.addEventListener('patch', refetch);
+        ses.onerror = () => { if (ses.readyState === EventSource.CLOSED) setTimeout(spotConnect, 5000); };
+        ses.addEventListener('cancel', () => { ses.close(); setTimeout(spotConnect, 30000); });
+      };
+      spotConnect();
     }
     function startDemo() {
       status(true);
@@ -742,7 +776,7 @@ body.fixed { background: #000; }
       fillFromArchive(true);
       let k = 0;
       const live = (name, text) => { addMessage('d' + Date.now() + Math.random(), { name, text, createdAt: Date.now() }, true); lastLive = Date.now(); };
-      try { const bc = new BroadcastChannel('mf-wall'); bc.onmessage = (e) => { if (e.data && e.data.text) live(String(e.data.name || '익명').slice(0, 20), String(e.data.text).slice(0, 140)); }; } catch (_) {}
+      try { const bc = new BroadcastChannel('mf-wall'); bc.onmessage = (e) => { if (e.data && e.data.type === 'spotlight') return applySpotlight(e.data.value); if (e.data && e.data.text) live(String(e.data.name || '익명').slice(0, 20), String(e.data.text).slice(0, 140)); }; } catch (_) {}
       if (!params.has('quiet')) setInterval(() => { const [name, text] = MF.samples[k++ % MF.samples.length]; live(name, text); }, 11000);
     }
 
