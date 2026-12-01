@@ -94,13 +94,14 @@ body.fixed { background: #000; }
     const MAXM = 40, GRID = 7, MAXR = 4;                       // 화면에 그릴 메시지 최대 40, 아틀라스 7x7=49칸
     const SLOT = gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 7 * 1024 && !params.has('lite') ? 1024 : 512;
     const BSLOT = SLOT / 2, PADS = SLOT * 0.11;
+    const HI = Math.min(SLOT === 1024 ? 3072 : 2048, gl.getParameter(gl.MAX_TEXTURE_SIZE)), HIK = HI / SLOT;
     const WC = 10, WR = 5;                                      // 보드: 10칸 × 5줄 (화면보다 큼)
 
     const VS = `#version 300 es
     in vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }`;
     const FS = `#version 300 es
     precision highp float;
-    uniform sampler2D uT0, uT1, uT2;
+    uniform sampler2D uT0, uT1, uT2, uT3;   // uT3: 초점 메시지 전용 고해상도
     uniform vec2 uRes;        // 화면 크기(css px)
     uniform float uQ, uU;     // 렌더 배율, 화면 단위
     uniform vec4 uCam;        // 카메라: 보드 x, y, 줌, -
@@ -175,6 +176,12 @@ body.fixed { background: #000; }
         float v = (inLens ? uD[i].y : uD[i].x) + extra;
         float lod0 = log2(max(1., s.y / (uCam.z * zoomMul) * uQ));
         float a = txBlur(tuv, v, lod0) * s.z;
+        if (i == int(uSw.z) && v < 1.) {
+          // 초점 메시지는 별도 고해상도 텍스처로 — 줌인해도 글자가 깨지지 않게
+          float lodH = log2(max(1., s.y * ${HIK.toFixed(3)} / (uCam.z * zoomMul) * uQ));
+          float ah = textureLod(uT3, sc / ${SLOT}., lodH).r * s.z;
+          a = mix(ah, a, clamp(v, 0., 1.));
+        }
         vec3 ic = INK;
         if (i == int(uSw.x) && uSw.y > 0. && uSw.y < 1.) {
           // 타이핑이 끝나면 글자 테두리를 따라 크롬빛 굴절 띠가 한 번 지나감
@@ -247,7 +254,7 @@ body.fixed { background: #000; }
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const aLoc = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(aLoc); gl.vertexAttribPointer(aLoc, 2, gl.FLOAT, false, 0, 0);
     const U = {};
-    for (const n of ['uSw', 'uT0', 'uT1', 'uT2', 'uRes', 'uQ', 'uU', 'uCam', 'uGrid', 'uN', 'uM', 'uS', 'uD', 'uL', 'uL2', 'uDof', 'uBlur', 'uVel', 'uRip']) U[n] = gl.getUniformLocation(prog, n);
+    for (const n of ['uSw', 'uT0', 'uT1', 'uT2', 'uT3', 'uRes', 'uQ', 'uU', 'uCam', 'uGrid', 'uN', 'uM', 'uS', 'uD', 'uL', 'uL2', 'uDof', 'uBlur', 'uVel', 'uRip']) U[n] = gl.getUniformLocation(prog, n);
 
     // 글자 아틀라스 3장(선명 / 약한 블러 / 넓은 블러). 한 채널(R8)이라 메모리가 1/4
     const TEX = [0, 1, 2].map((i) => {
@@ -262,6 +269,16 @@ body.fixed { background: #000; }
       gl.uniform1i(U[['uT0', 'uT1', 'uT2'][i]], i);
       return t;
     });
+    const TEXHI = (() => {
+      const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, HI, HI, 0, gl.RED, gl.UNSIGNED_BYTE, null);
+      gl.uniform1i(U.uT3, 3);
+      return t;
+    })();
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);   // 흰 글자 × 알파 → R 채널
     function upload(i, src, x, y) {
       gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, TEX[i]);
@@ -330,6 +347,8 @@ body.fixed { background: #000; }
     // ================= 메시지 글자 → 아틀라스 =================
     const slotCanvas = document.createElement('canvas'); slotCanvas.width = slotCanvas.height = SLOT;
     const sctx = slotCanvas.getContext('2d');
+    const hiCanvas = document.createElement('canvas'); hiCanvas.width = hiCanvas.height = HI;
+    const hctx = hiCanvas.getContext('2d'); let hiFor = null;
     const freeSlots = Array.from({ length: GRID * GRID }, (_, i) => i);
     const hhmm = (t) => { const d = new Date(t || Date.now()); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
     const sizeOf = (text) => { const n = [...text].length; return n <= 14 ? 'l' : n <= 32 ? 'm' : 's'; };
@@ -367,35 +386,39 @@ body.fixed { background: #000; }
       }
       const k = (SLOT - PADS * 2) / Math.max(w, maxH);
       sctx.setTransform(1, 0, 0, 1, 0, 0);
-      sctx.clearRect(0, 0, SLOT, SLOT);
-      sctx.setTransform(k, 0, 0, k, PADS, PADS);
-      sctx.fillStyle = '#fff'; sctx.textAlign = 'left'; sctx.textBaseline = 'alphabetic';
-      sctx.font = `${WT[size]} ${fs}px ${FONT}`;
-      if ('letterSpacing' in sctx) sctx.letterSpacing = `${(-fs * (size === 'l' ? 0.03 : 0.02)).toFixed(2)}px`;
-      // 타이핑: 앞에서부터 nChars 글자만 그림 (줄바꿈은 전체 글 기준이라 글이 밀리지 않음)
-      let left = nChars, lastX = 0, lastJ = 0;
-      lines.forEach((ln, j) => {
-        if (left <= 0) return;
-        const part = [...ln].slice(0, left).join('');
-        left -= [...ln].length;
-        sctx.fillText(part, 0, j * lh + fs * 0.92);
-        lastX = sctx.measureText(part).width; lastJ = j;
-      });
-      if ('letterSpacing' in sctx) sctx.letterSpacing = '0px';
-      const typingNow = nChars < [...m.text].length;
-      if (typingNow) {   // 커서
-        sctx.fillRect(lastX + fs * 0.08, lastJ * lh + fs * 0.05, Math.max(2, fs * 0.07), fs * 1.05);
+      const hiNow = s.id === P.target;
+      for (const [g, SZ, f] of hiNow ? [[sctx, SLOT, 1], [hctx, HI, HIK]] : [[sctx, SLOT, 1]]) {
+        g.clearRect(0, 0, SZ, SZ);
+        g.setTransform(k * f, 0, 0, k * f, PADS * f, PADS * f);
+        g.fillStyle = '#fff'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+        g.font = `${WT[size]} ${fs}px ${FONT}`;
+        if ('letterSpacing' in g) g.letterSpacing = `${(-fs * (size === 'l' ? 0.03 : 0.02)).toFixed(2)}px`;
+        // 타이핑: 앞에서부터 nChars 글자만 그림 (줄바꿈은 전체 글 기준이라 글이 밀리지 않음)
+        let left = nChars, lastX = 0, lastJ = 0;
+        lines.forEach((ln, j) => {
+          if (left <= 0) return;
+          const part = [...ln].slice(0, left).join('');
+          left -= [...ln].length;
+          g.fillText(part, 0, j * lh + fs * 0.92);
+          lastX = g.measureText(part).width; lastJ = j;
+        });
+        if ('letterSpacing' in g) g.letterSpacing = '0px';
+        const typingNow = nChars < [...m.text].length;
+        if (typingNow) {   // 커서
+          g.fillRect(lastX + fs * 0.08, lastJ * lh + fs * 0.05, Math.max(2, fs * 0.07), fs * 1.05);
+        }
+        const my = lines.length * lh + 12 * u + metaFs;
+        if (!typingNow) {
+        g.font = `600 ${metaFs}px ${FONT}`;
+        const name = m.name || '익명';
+        g.globalAlpha = 0.78; g.fillText(name, 0, my);
+        const nw = g.measureText(name).width;
+        g.font = `500 ${metaFs}px ${FONT}`; g.globalAlpha = 0.5;
+        g.fillText(hhmm(m.createdAt), nw + 8 * u, my);
+        }
+        g.globalAlpha = 1; g.setTransform(1, 0, 0, 1, 0, 0);
       }
-      const my = lines.length * lh + 12 * u + metaFs;
-      if (!typingNow) {
-      sctx.font = `600 ${metaFs}px ${FONT}`;
-      const name = m.name || '익명';
-      sctx.globalAlpha = 0.78; sctx.fillText(name, 0, my);
-      const nw = sctx.measureText(name).width;
-      sctx.font = `500 ${metaFs}px ${FONT}`; sctx.globalAlpha = 0.5;
-      sctx.fillText(hhmm(m.createdAt), nw + 8 * u, my);
-      }
-      sctx.globalAlpha = 1; sctx.setTransform(1, 0, 0, 1, 0, 0);
+      if (hiNow) { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, TEXHI); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RED, gl.UNSIGNED_BYTE, hiCanvas); gl.generateMipmap(gl.TEXTURE_2D); hiFor = s.id; }
       const sx = s.slot % GRID, sy = Math.floor(s.slot / GRID), kb = k * BSLOT / SLOT;
       upload(0, slotCanvas, sx * SLOT, sy * SLOT);
       upload(1, blurCanvas(slotCanvas, BSLOT, BSLOT, BLUR1 * u * kb), sx * BSLOT, sy * BSLOT);
@@ -520,6 +543,7 @@ body.fixed { background: #000; }
     window.__spot = SPOT;
     function setTarget(id, mode, now) {
       P.target = id; P.mode = mode; P.modeAt = now; P.landed = false;
+      { const s = shown.get(id); if (s) renderMsg(s, s.typing && !s.typing.done ? s.typing.n : Infinity); }
       // 렌즈가 머물 화면 위치를 매번 조금씩 다르게 (화면 가운데 근처)
       P.lx = L.W * (0.5 + (Math.random() - 0.5) * 0.36);
       P.ly = L.H * (0.52 + (Math.random() - 0.5) * 0.16);
@@ -667,7 +691,7 @@ body.fixed { background: #000; }
         if (k !== ty.n) { ty.n = k; renderMsg(s, k); }
         if (k >= ty.total) { ty.done = true; s.sweepAt = now + 150; renderMsg(s); }
       }
-      let swIdx = -1, swP = 0;
+      let swIdx = -1, swP = 0, hiIdx = -1;
       let n = 0;
       const toSX = (bx) => (bx - P.cx) * P.z + W / 2, toSY = (by) => (by - P.cy) * P.z + H / 2;
       for (const s of shown.values()) {
@@ -683,6 +707,7 @@ body.fixed { background: #000; }
         if (s.dyingAt) { const e = Math.min(1, (now - s.dyingAt) / 1300); arrive += 2 * e; bleed += 8 * e; op *= 1 - e; }
         const dd = Math.hypot((x0 + x1) / 2 - P.x, (y0 + y1) / 2 - P.y);
         const dof = Math.min(1, Math.max(0, (dd - R * 0.6) / (W * 0.4)));
+        if (s.id === hiFor && s.id === P.target) hiIdx = n;
         if (s.sweepAt && now > s.sweepAt && now < s.sweepAt + SWEEP_MS) { swIdx = n; swP = (now - s.sweepAt) / SWEEP_MS; }
         UM.set([s.x, s.y, s.w, s.h], n * 4);
         US.set([s.slot, s.k, op * (1 - dof * 0.36), bleed * u / P.z], n * 4);
@@ -699,7 +724,7 @@ body.fixed { background: #000; }
       const mvl = Math.hypot(mvx, mvy), mvMax = 14 * u, mk = mvl > mvMax ? mvMax / mvl : 1;
       gl.uniform2f(U.uRes, W, H); gl.uniform1f(U.uQ, q); gl.uniform1f(U.uU, u);
       gl.uniform4f(U.uCam, P.cx, P.cy, P.z, 0);
-      gl.uniform4f(U.uSw, swIdx, swP, 0, 0);
+      gl.uniform4f(U.uSw, swIdx, swP, hiIdx, 0);
       window.__typ = [...shown.values()].filter((x) => x.typing && (!x.typing.done || (x.sweepAt && now < x.sweepAt + SWEEP_MS))).map((x) => ({ n: x.typing.n, total: x.typing.total, started: !!x.typing.start, sweep: swIdx >= 0 ? +swP.toFixed(2) : -1 }));
       gl.uniform4f(U.uGrid, L.cw, L.ch, WC, WR);
       gl.uniform1i(U.uN, n);
