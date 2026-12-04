@@ -120,7 +120,6 @@ body.step1 body.step1 .lens-wrap:not(.focused) textarea:placeholder-shown { filt
 
   <main>
     <div class="prompt" id="prompt" aria-live="polite">
-      <div class="pt">나누고 싶은 이야기를 남겨주세요</div>
       <div class="pq" id="pq"></div>
     </div>
     <div class="name-step" id="nameStep">
@@ -133,7 +132,7 @@ body.step1 body.step1 .lens-wrap:not(.focused) textarea:placeholder-shown { filt
       <div class="iris"></div>
       <svg class="ring axes" viewBox="-59 -59 118 118" overflow="visible" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width=".22" opacity=".45" stroke-dasharray=".8 1.8"><line x1="-66" y1="0" x2="66" y2="0"/><line x1="0" y1="-66" x2="0" y2="66"/></g><circle cx="66" cy="0" r="1.4" fill="none" stroke="currentColor" stroke-width=".3"/></svg>
       <svg class="ring" id="ring" viewBox="-59 -59 118 118" overflow="visible" aria-hidden="true"></svg>
-      <textarea id="text" maxlength="140" placeholder="입력하세요." aria-label="메시지"></textarea>
+      <textarea id="text" maxlength="140" placeholder="나누고 싶은 이야기를 적어주세요" aria-label="메시지"></textarea>
       <div class="count"><span id="count">000</span> / 140</div>
     </div>
 
@@ -240,7 +239,7 @@ body.step1 body.step1 .lens-wrap:not(.focused) textarea:placeholder-shown { filt
       wrap.offsetWidth; wrap.style.transform = tf; wrap.style.transition = tr;
     }
     addEventListener('resize', () => fitLens());
-    // 질문 순환 (2초마다, 흐려졌다 선명해지는 초점 전환)
+    // 질문 순환 (3초마다, 흐려졌다 선명해지는 초점 전환)
     {
       const QS = ['KDM+에서 가장 기억에 남는 순간은?', 'KDM+ 멤버들에게 전하고 싶은 말은?', '지금 어떤 디자인을 하고 있나요?', '어떤 디자이너와 만나고 싶나요?', '함께하고 싶은 프로젝트나 채용 소식이 있나요?'];
       let qi = 0; const box = $('pq');
@@ -249,7 +248,7 @@ body.step1 body.step1 .lens-wrap:not(.focused) textarea:placeholder-shown { filt
         const sp = document.createElement('span'); sp.className = 'in0'; sp.textContent = QS[qi++ % QS.length]; box.append(sp);
         requestAnimationFrame(() => requestAnimationFrame(() => sp.classList.remove('in0')));
       };
-      showQ(); setInterval(showQ, 2000);
+      showQ(); setInterval(showQ, 3000);
     }
     nameEl.addEventListener('input', update);
     $('nameGo').addEventListener('click', () => goStep(2));
