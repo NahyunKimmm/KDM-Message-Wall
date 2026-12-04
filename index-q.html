@@ -66,10 +66,10 @@ body.step2 main { justify-content: flex-start; padding-top: 0; padding-bottom: 0
 body.step2 .lens-wrap { margin-top: auto; margin-bottom: auto; top: 20px; } /* 위쪽 ▼ 포인터 몫만큼 보정해서 시각적 간격을 맞춤 */
 body.step2 .fields { margin-top: 0; }
 /* 질문 가안: 렌즈 위 고정 제목 + 2초마다 바뀌는 질문 */
-.prompt { display: none; width: 100%; text-align: center; margin-top: 22px; }
+.prompt { display: none; position: absolute; left: 0; right: 0; text-align: center; z-index: 2; pointer-events: none; }
 body.step2 .prompt { display: block; }
 .prompt .pt { font-size: 15px; font-weight: 600; color: var(--ink-2, #5a5d63); letter-spacing: -0.01em; }
-.prompt .pq { position: relative; height: 1.4em; margin-top: 6px; font-size: min(18px, 4.6vw); white-space: nowrap; font-weight: 700; letter-spacing: -0.02em; color: var(--ink, #0e0f11); }
+.prompt .pq { position: relative; height: 1.4em; font-size: min(18px, 4.6vw); white-space: nowrap; font-weight: 700; letter-spacing: -0.02em; color: var(--ink, #0e0f11); }
 .prompt .pq span { position: absolute; left: 0; right: 0; transition: opacity .45s ease, filter .45s ease, transform .45s ease; }
 .prompt .pq span.out { opacity: 0; filter: blur(6px); transform: translateY(-6px); }
 .prompt .pq span.in0 { opacity: 0; filter: blur(6px); transform: translateY(6px); }
@@ -218,14 +218,21 @@ body.step1 body.step1 .lens-wrap:not(.focused) textarea:placeholder-shown { filt
       document.body.classList.toggle('step1', n === 1); document.body.classList.toggle('step2', n === 2);
       label.textContent = n === 1 ? 'Done' : 'Leave message';
       statusEl.textContent = '';
-      update(); grid(); fitLens();
+      update(); grid(); fitLens(); setTimeout(placePrompt, 700);
       setTimeout(() => (n === 1 ? nameEl : textEl).focus(), 350);
+    }
+    // 질문: 로고 아래와 렌즈 ▼ 포인터 위 사이 정중앙
+    function placePrompt() {
+      const pr = $('prompt'); if (!pr.offsetHeight) return;
+      const lb = $('logo').getBoundingClientRect().bottom;
+      const ptrTop = wrap.querySelector('svg.ring').getBoundingClientRect().top - 7;   // ▼ 포인터 꼭대기
+      pr.style.top = ((lb + ptrTop) / 2 - pr.offsetHeight / 2 - pr.offsetParent.getBoundingClientRect().top) + 'px';
     }
     // 렌즈(눈금 링·포인터 포함)가 로고와 겹치지 않도록 남는 높이에 맞춰 지름 조절
     function fitLens() {
       wrap.style.width = ''; wrap.style.removeProperty('--d');
       if (step !== 2) return;
-      const logoB = ($('prompt').offsetParent ? $('prompt') : $('logo')).getBoundingClientRect().bottom + 14;
+      const logoB = $('logo').getBoundingClientRect().bottom + 14 + ($('prompt').offsetHeight ? $('prompt').offsetHeight + 50 : 0);
       let d = wrap.offsetWidth;
       // 전송 애니메이션(이동·축소) 중에도 실제 자리 기준으로 재도록 transform을 잠시 끔
       const tr = wrap.style.transition, tf = wrap.style.transform;
@@ -237,6 +244,7 @@ body.step1 body.step1 .lens-wrap:not(.focused) textarea:placeholder-shown { filt
         d = Math.max(200, d - over * 1.6);
         wrap.style.width = d + 'px'; wrap.style.setProperty('--d', d + 'px');
       }
+      placePrompt();
       wrap.offsetWidth; wrap.style.transform = tf; wrap.style.transition = tr;
     }
     addEventListener('resize', () => fitLens());
@@ -249,7 +257,7 @@ body.step1 body.step1 .lens-wrap:not(.focused) textarea:placeholder-shown { filt
         const sp = document.createElement('span'); sp.className = 'in0'; sp.textContent = QS[qi++ % QS.length]; box.append(sp);
         requestAnimationFrame(() => requestAnimationFrame(() => sp.classList.remove('in0')));
       };
-      showQ(); setInterval(showQ, 3000);
+      showQ(); setInterval(() => { showQ(); placePrompt(); }, 3000);
     }
     nameEl.addEventListener('input', update);
     $('nameGo').addEventListener('click', () => goStep(2));
