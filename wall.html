@@ -314,31 +314,51 @@ body.fixed { background: #000; }
     // ================= 렌즈: 원형 초점 그리드 =================
     const ring = $('ring'), trail = $('trail');
     function drawRing() {
+      // 두 가지 초점 그래픽 (피그마 '미디어월 인터랙션')
+      //  A: 초점이 맞았을 때 — 십자 축, 두꺼운 원, 바깥 눈금 띠·호, 안쪽 가는 호
+      //  B: 초점을 찾는 중(이동) — 점선 바깥 원, 이중 원, 이중 호, 대각선 스플릿 이미지(어긋났다가 맞춰짐)
       const ve = 'vector-effect="non-scaling-stroke"';
-      const sw = Math.max(1.2, L.u * 1.1).toFixed(2), swb = Math.max(1.8, L.u * 1.7).toFixed(2), dash = `${(L.u * 3).toFixed(1)} ${(L.u * 7).toFixed(1)}`;
-      let t = '';
-      for (const [a0, len] of [[-150, 100], [20, 70], [120, 26]]) {
-        for (let a = 0; a <= len; a += 2.5) {
-          const rad = (a0 + a) * Math.PI / 180, long = Math.round(a / 2.5) % 6 === 0, r1 = 110, r2 = long ? 118 : 114;
-          t += `<line ${ve} x1="${(Math.cos(rad) * r1).toFixed(2)}" y1="${(Math.sin(rad) * r1).toFixed(2)}" x2="${(Math.cos(rad) * r2).toFixed(2)}" y2="${(Math.sin(rad) * r2).toFixed(2)}"/>`;
-        }
-        const s0 = a0 * Math.PI / 180, e0 = (a0 + len) * Math.PI / 180;
-        t += `<path ${ve} d="M${(Math.cos(s0) * 107).toFixed(2)} ${(Math.sin(s0) * 107).toFixed(2)}A107 107 0 0 1 ${(Math.cos(e0) * 107).toFixed(2)} ${(Math.sin(e0) * 107).toFixed(2)}"/>`;
-      }
-      ring.innerHTML = `
+      const sw = Math.max(1.2, L.u * 1.1).toFixed(2), swb = Math.max(1.8, L.u * 1.7).toFixed(2), swt = Math.max(0.8, L.u * 0.7).toFixed(2);
+      const dash = `${(L.u * 3).toFixed(1)} ${(L.u * 7).toFixed(1)}`;
+      const P2 = (r, a) => [(Math.cos(a * Math.PI / 180) * r).toFixed(2), (Math.sin(a * Math.PI / 180) * r).toFixed(2)];
+      const arc = (r, a0, a1, sweep = 1) => { const [x0, y0] = P2(r, a0), [x1, y1] = P2(r, a1); return `<path ${ve} d="M${x0} ${y0}A${r} ${r} 0 ${Math.abs(a1 - a0) > 180 ? 1 : 0} ${sweep} ${x1} ${y1}"/>`; };
+      const ticks = (r, a0, a1, step = 2.6) => { let t = ''; for (let a = a0; a <= a1 + 0.01; a += step) { const [x1, y1] = P2(r, a), [x2, y2] = P2(r + (Math.round((a - a0) / step) % 5 === 0 ? 7 : 4.5), a); t += `<line ${ve} x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`; } return t; };
+      const plus = (r, a, s = 3.2) => { const [x, y] = P2(r, a); return `<path ${ve} d="M${+x - s} ${y}H${+x + s}M${x} ${+y - s}V${+y + s}"/>`; };
+      // ---- A
+      const outerA = arc(110, -80, -10) + ticks(110, -80, -10) + arc(110, 15, 80) + arc(110, 100, 168) + ticks(110, 100, 168) + arc(110, -170, -100) + ticks(110, -170, -150);
+      const A = `
         <g stroke-width="${sw}" opacity=".5" stroke-dasharray="${dash}">
           <line ${ve} x1="-150" y1="0" x2="150" y2="0"/><line ${ve} x1="0" y1="-150" x2="0" y2="150"/></g>
-        <circle ${ve} r="100" stroke-width="${swb}" opacity=".9"/>
-        <circle ${ve} r="103.5" stroke-width="${sw}" opacity=".3"/>
-        <g id="ringRot">
-          <g stroke-width="${sw}" opacity=".8">${t}</g>
-          <!-- 초점 정보: 눈금이 없는 빈 구간(-48°~22°)을 따라, 눈금과 같은 띠에 -->
-          <path id="ringPath" d="M${(Math.cos(-46 * Math.PI / 180) * 111.5).toFixed(2)} ${(Math.sin(-46 * Math.PI / 180) * 111.5).toFixed(2)}A111.5 111.5 0 0 1 ${(Math.cos(17 * Math.PI / 180) * 111.5).toFixed(2)} ${(Math.sin(17 * Math.PI / 180) * 111.5).toFixed(2)}" stroke="none" fill="none"/>
-          <text id="ringText" font-family="${FONT.replace(/"/g, "'")}" font-size="5.4" font-weight="600" fill="currentColor" stroke="none"><textPath href="#ringPath" startOffset="0"></textPath></text>
-        </g>
+        <circle ${ve} r="100" stroke-width="${swb}" opacity=".95"/>
+        <g stroke-width="${swt}" opacity=".7">${arc(91, -135, 50)}${arc(91, 165, 200)}</g>
+        <g id="ringRot"><g stroke-width="${sw}" opacity=".85">${outerA}</g></g>
         <circle ${ve} cx="150" cy="0" r="3" stroke-width="${sw}"/>
         <circle ${ve} cx="-150" cy="0" r="1.6" stroke-width="${sw}" opacity=".6"/>
-        <path ${ve} d="M0 -7V-2.5M0 2.5V7M-7 0H-2.5M2.5 0H7" stroke-width="${sw}" opacity=".85"/>
+        <path ${ve} d="M0 -7V-2.5M0 2.5V7M-7 0H-2.5M2.5 0H7" stroke-width="${sw}" opacity=".85"/>`;
+      // ---- B
+      let dots = ''; for (let a = 0; a < 360; a += 4) { const [x, y] = P2(126, a); dots += `<circle cx="${x}" cy="${y}" r="${(L.u * 0.9).toFixed(2)}" fill="currentColor" stroke="none"/>`; }
+      const dir = 65, [ux, uy] = P2(1, dir);
+      const seg = (r0, r1) => `${(ux * r0).toFixed(2)} ${(uy * r0).toFixed(2)}L${(ux * r1).toFixed(2)} ${(uy * r1).toFixed(2)}`;
+      const B = `
+        <g id="ringRotB">
+          <g opacity=".7">${dots}</g>
+          <circle ${ve} r="100" stroke-width="${swb}" opacity=".95"/>
+          <circle ${ve} r="71" stroke-width="${sw}" opacity=".9"/>
+          <g stroke-width="${sw}" opacity=".9">${arc(103.5, -172, -100)}${arc(106.5, -160, -112)}${arc(103.5, 8, 80)}${arc(106.5, 20, 68)}</g>
+          <g stroke-width="${sw}" opacity=".9">${plus(100, -45)}${plus(100, 135)}${plus(71, 45, 2.6)}<path ${ve} d="M${P2(68, -135).join(' ')}L${P2(74, -135).join(' ')}"/>
+            <path ${ve} d="M${P2(97, -60).join(' ')}L${P2(103, -60).join(' ')}M${P2(97, 120).join(' ')}L${P2(103, 120).join(' ')}M${P2(97, 180).join(' ')}L${P2(103, 180).join(' ')}M${P2(97, 0).join(' ')}L${P2(103, 0).join(' ')}"/></g>
+        </g>
+        <g stroke-width="${swb}" opacity=".95">
+          <path id="splitA" ${ve} d="M${seg(-100, -18)}"/>
+          <path id="splitB" ${ve} d="M${seg(18, 100)}"/>
+        </g>`;
+      const [tx0, ty0] = P2(124, 150), [tx1, ty1] = P2(124, 30);
+      ring.innerHTML = `
+        <g id="gA">${A}</g>
+        <g id="gB" opacity="0">${B}</g>
+        <!-- 초점 정보: 바깥 링 아래쪽을 따라 (고정) -->
+        <path id="ringPath" d="M${tx0} ${ty0}A124 124 0 0 0 ${tx1} ${ty1}" stroke="none" fill="none"/>
+        <text id="ringText" font-family="${FONT.replace(/"/g, "'")}" font-size="5.4" font-weight="600" fill="currentColor" stroke="none" text-anchor="middle"><textPath href="#ringPath" startOffset="50%"></textPath></text>
 `;
       ring.style.width = ring.style.height = (L.D * 1.6) + 'px';
       trail.innerHTML = [0, 1, 2].map(() => `<circle stroke-width="${sw}" opacity="0"/>`).join('');
@@ -660,6 +680,16 @@ body.fixed { background: #000; }
       ring.style.transform = `translate3d(${P.x - box / 2}px, ${P.y - box / 2}px, 0) scale(${sc.toFixed(4)})`;
       ring.style.opacity = (0.6 + 0.4 * (1 - moving)).toFixed(3);
       const rg = document.getElementById('ringRot'); if (rg) rg.setAttribute('transform', `rotate(${(P.rot % 360).toFixed(2)})`);
+      // A ↔ B 전환: 이동 중엔 B(초점 찾는 중), 도착하면 스플릿 선이 맞춰지며 A로
+      { const gA = document.getElementById('gA'), gB = document.getElementById('gB');
+        if (gA && gB) {
+          const mB = Math.min(1, moving * 1.6);
+          gB.setAttribute('opacity', mB.toFixed(3)); gA.setAttribute('opacity', (1 - mB).toFixed(3));
+          document.getElementById('ringRotB').setAttribute('transform', `rotate(${(-P.rot * 0.6 % 360).toFixed(2)})`);
+          const off = (moving * 22).toFixed(2);
+          document.getElementById('splitA').setAttribute('transform', `translate(${-off} 0)`);
+          document.getElementById('splitB').setAttribute('transform', `translate(${off} 0)`);
+        } }
       // 테두리 글자: 초점이 잡히면 한 글자씩 둘러지며 나타나고, 떠나면 사라짐
       const chars = [...ringLabel];
       const want = P.landed ? Math.min(chars.length, Math.floor((now - P.landAt - 250) / 32)) : 0;
