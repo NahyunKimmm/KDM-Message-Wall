@@ -108,6 +108,7 @@ body.fixed { background: #000; }
     }
     const MAXM = 40, GRID = 7, MAXR = 4;                       // 화면에 그릴 메시지 최대 40, 아틀라스 7x7=49칸
     const SLOT = gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 7 * 1024 && !params.has('lite') ? 1024 : 512;
+    const RIM = +(new URLSearchParams(location.search).get('rim') || 0), RIMW = +(new URLSearchParams(location.search).get('rimw') || 0.22);   // 가장자리 꺾임 세기·폭
     const REFR = +(new URLSearchParams(location.search).get('refr') || 0.6);   // 렌즈 굴절 세기 (?refr=1.0 로 시험)
     const BSLOT = SLOT / 2, PADS = SLOT * 0.11;
     const HI = Math.min(SLOT === 1024 ? 3072 : 2048, gl.getParameter(gl.MAX_TEXTURE_SIZE)), HIK = HI / SLOT;
@@ -250,7 +251,8 @@ body.fixed { background: #000; }
       vec3 col;
       for (int c = 0; c < 3; c++) {
         float k = 1. + float(c) * disp;
-        vec2 q = p / uL.w * (1. + ${REFR.toFixed(3)} * bend * k * uL2.z);
+        float rim = smoothstep(${(1-RIMW).toFixed(3)}, 1., rr); rim *= rim;   // 가장자리 띠에서만 급하게 꺾이는 굴절
+        vec2 q = p / uL.w * (1. + ${REFR.toFixed(3)} * bend * k * uL2.z + ${RIM.toFixed(3)} * rim * k * uL2.z);
         vec2 sp2 = lc + q * R;
         if (mb) {
           float acc = 0.;
