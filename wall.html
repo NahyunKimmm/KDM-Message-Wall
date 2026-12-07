@@ -85,7 +85,11 @@ body.fixed { background: #000; }
     catch (_) { $('qr').textContent = FORM_URL; }
     // 프로젝트 투표 (Google Forms)
     const VOTE_URL = cfg.voteURL || '';
-    if (VOTE_URL) { try { const q = qrcode(0, 'M'); q.addData(VOTE_URL); q.make(); $('qrVote').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } catch (_) {} }
+    if (Array.isArray(cfg.voteQR) && cfg.voteQR.length) {
+      const M = cfg.voteQR, N = M.length; let d = '';
+      M.forEach((row, y) => [...row].forEach((v, x) => { if (v === '1') d += `M${x} ${y}h1v1h-1z`; }));
+      $('qrVote').innerHTML = `<svg viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges"><path d="${d}" fill="#000"/></svg>`;
+    } else if (VOTE_URL) { try { const q = qrcode(0, 'M'); q.addData(VOTE_URL); q.make(); $('qrVote').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } catch (_) {} }
     else $('qrVote').parentElement.remove();
 
     // ================= WebGL =================
