@@ -67,7 +67,8 @@ body.step2 .lens-wrap { margin-top: auto; margin-bottom: auto; }  /* 실제 위�
 body.step2 .fields { margin-top: 0; }
 /* 질문 가안: 렌즈 위 고정 제목 + 2초마다 바뀌는 질문 */
 .prompt { display: none; position: absolute; left: 0; right: 0; text-align: center; z-index: 2; pointer-events: none; }
-body.step2 .prompt { display: block; }
+body.step2 .prompt { display: block; transition: opacity .4s; }
+body.is-sent .prompt { opacity: 0; pointer-events: none; }
 .prompt .pt { font-size: 15px; font-weight: 600; color: var(--ink-2, #5a5d63); letter-spacing: -0.01em; }
 .prompt .pq { position: relative; height: 1.4em; font-size: min(18px, 4.6vw); white-space: nowrap; font-weight: 700; letter-spacing: -0.02em; color: var(--ink, #0e0f11); }
 .prompt .pq span { position: absolute; left: 0; right: 0; transition: opacity .45s ease, filter .45s ease, transform .45s ease; }
@@ -219,6 +220,7 @@ body.step1 body.step1 .lens-wrap:not(.focused) textarea:placeholder-shown { filt
     const EXT = 0.135;   // 렌즈 지름 대비 점선 바깥 원이 위아래로 튀어나온 비율
     function placePrompt() { fitLens(); }
     function fitLens() {
+      if (document.body.classList.contains('is-sent')) return;   // 전송 완료 화면에선 배치 고정
       wrap.style.width = ''; wrap.style.removeProperty('--d'); wrap.style.top = '';
       if (step !== 2) return;
       const pr = $('prompt'), tr = wrap.style.transition, tf = wrap.style.transform;
@@ -306,7 +308,7 @@ body.step1 body.step1 .lens-wrap:not(.focused) textarea:placeholder-shown { filt
         statusEl.textContent = '';
         wrap.classList.add('sent');
         $('fields').style.opacity = '0'; $('fields').style.pointerEvents = 'none';
-        $('done').classList.add('on');
+        $('done').classList.add('on'); document.body.classList.add('is-sent');
       } catch (err) {
         wrap.classList.remove('sending');
         if (err.message === 'rejected') { pendingId = null; statusEl.textContent = '보낼 수 없는 내용이에요. 다시 확인해주세요.'; }
@@ -316,7 +318,7 @@ body.step1 body.step1 .lens-wrap:not(.focused) textarea:placeholder-shown { filt
 
     $('again').addEventListener('click', () => {
       textEl.value = ''; update();
-      $('done').classList.remove('on');
+      $('done').classList.remove('on'); document.body.classList.remove('is-sent');
       wrap.classList.remove('sent', 'sending');
       $('fields').style.opacity = ''; $('fields').style.pointerEvents = '';
       goStep(2);   // 이름은 그대로 두고 메시지부터 다시
