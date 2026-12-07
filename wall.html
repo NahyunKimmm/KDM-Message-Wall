@@ -109,6 +109,7 @@ body.fixed { background: #000; }
     const MAXM = 40, GRID = 7, MAXR = 4;                       // 화면에 그릴 메시지 최대 40, 아틀라스 7x7=49칸
     const SLOT = gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 7 * 1024 && !params.has('lite') ? 1024 : 512;
     const RIM = +(new URLSearchParams(location.search).get('rim') || 0), RIMW = +(new URLSearchParams(location.search).get('rimw') || 0.22);   // 가장자리 꺾임 세기·폭
+    const PRISM = +(new URLSearchParams(location.search).get('prism') || 0);   // 무지개 프리즘 테두리 세기 (?prism=1)
     const REFR = +(new URLSearchParams(location.search).get('refr') || 0.6);   // 렌즈 굴절 세기 (?refr=1.0 로 시험)
     const BSLOT = SLOT / 2, PADS = SLOT * 0.11;
     const HI = Math.min(SLOT === 1024 ? 3072 : 2048, gl.getParameter(gl.MAX_TEXTURE_SIZE)), HIK = HI / SLOT;
@@ -250,7 +251,7 @@ body.fixed { background: #000; }
       bool mb = dot(uVel, uVel) > 1.;
       vec3 col;
       for (int c = 0; c < 3; c++) {
-        float k = 1. + float(c) * disp;
+        float k = 1. + float(c) * disp + ${PRISM.toFixed(3)} * (float(c) - 1.) * .06 * smoothstep(.55, 1., rr);
         float rim = smoothstep(${(1-RIMW).toFixed(3)}, 1., rr); rim *= rim;   // 가장자리 띠에서만 급하게 꺾이는 굴절
         vec2 q = p / uL.w * (1. + ${REFR.toFixed(3)} * bend * k * uL2.z + ${RIM.toFixed(3)} * rim * k * uL2.z);
         vec2 sp2 = lc + q * R;
@@ -263,6 +264,12 @@ body.fixed { background: #000; }
       col *= mix(vec3(1.), GLASS, .55 * uL2.z);
       col += smoothstep(.5, 0., length(p - vec2(-.5, -.56))) * .09 * uL2.z;
       col += smoothstep(.86, 1., rr) * .09 * uL2.z;
+      // 프리즘 테두리: 가장자리에 무지개 띠(박막 간섭처럼)가 겹겹이
+      if (${PRISM.toFixed(3)} > 0.) {
+        float band = smoothstep(.78, .95, rr) * smoothstep(1., .975, rr);
+        vec3 iri = clamp(.5 + .7 * cos(6.2832 * (rr * 14. + vec3(0., .33, .67))), 0., 1.);
+        col *= mix(vec3(1.), iri, band * min(1., ${PRISM.toFixed(3)}) * .85);   // 흰 배경에서도 진하게 — 곱하기로 겹침
+      }
       o = vec4(mix(outsideAt(sp), col, smoothstep(1., .975, rr)), 1.);
     }`;
 
