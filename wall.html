@@ -111,6 +111,7 @@ body.fixed { background: #000; }
     const QS = new URLSearchParams(location.search);
     const RIM = QS.has('refraction') ? +QS.get('refraction') / 50 : +(QS.get('rim') || 0), RIMW = QS.has('depth') ? Math.max(.05, +QS.get('depth') / 100) : +(QS.get('rimw') || 0.22);   // ?refraction=0~100&depth=0~100   // 가장자리 꺾임 세기·폭
     const PRISM = +(new URLSearchParams(location.search).get('prism') || 0);   // 무지개 프리즘 테두리 세기 (?prism=1)
+    const SOFT = +(QS.get('soft') || 0);
     const REFR = +(new URLSearchParams(location.search).get('refr') || 0.6);   // 렌즈 굴절 세기 (?refr=1.0 로 시험)
     const BSLOT = SLOT / 2, PADS = SLOT * 0.11;
     const HI = Math.min(SLOT === 1024 ? 3072 : 2048, gl.getParameter(gl.MAX_TEXTURE_SIZE)), HIK = HI / SLOT;
@@ -247,7 +248,7 @@ body.fixed { background: #000; }
         return;
       }
       float h = sqrt(max(0., 1. - rr * rr));
-      float bend = 1. - h;
+      float bend = mix(1. - h, rr * rr, ${SOFT.toFixed(3)});   // ?soft=1 → 가운데부터 완만하게 휘는 곡선
       float disp = uL2.y * .5 * bend * bend;
       bool mb = dot(uVel, uVel) > 1.;
       vec3 col;
