@@ -81,8 +81,9 @@ body.fixed { background: #000; }
 
     $('logo').innerHTML = MF.logo; $('logo').style.color = MF.logoColor;
     $('kdm').innerHTML = MF.kdm;
-    try { const q = qrcode(0, 'M'); q.addData(FORM_URL); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); }
+    try { const q = qrcode(0, 'L'); q.addData(FORM_URL); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); }
     catch (_) { $('qr').textContent = FORM_URL; }
+    // ↑ 'L'로 만들면 29×29칸 — 리플렛 투표 QR과 칸 수가 같아 두 QR의 점 크기가 맞는다
     // 프로젝트 투표 (Google Forms)
     const VOTE_URL = cfg.voteURL || '';
     if (Array.isArray(cfg.voteQR) && cfg.voteQR.length) {
