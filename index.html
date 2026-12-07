@@ -106,6 +106,7 @@ body.step1 body.step1 .lens-wrap:not(.focused) textarea:placeholder-shown { filt
 #status { position: absolute; left: 0; right: 0; bottom: 100%; margin-bottom: 10px; text-align: center; font-size: 13.5px; font-weight: 600; color: var(--ink-2); }
 
 .done { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 12px; opacity: 0; pointer-events: none; transition: opacity .8s .5s, filter .8s .5s; filter: blur(8px); }
+.done:not(.on) { transition: opacity .15s, filter .15s; }   /* 사라질 땐 빠르게 — 다음 화면과 겹치지 않게 */
 .done.on { opacity: 1; pointer-events: auto; filter: none; }
 .done b { font-size: 24px; font-weight: 750; letter-spacing: -0.03em; line-height: 1.25; }
 .done p { margin: 0; font-size: 14px; font-weight: 550; color: var(--ink-2); line-height: 1.5; }
