@@ -443,7 +443,14 @@ body.fixed { background: #000; }
       upload(0, slotCanvas, sx * SLOT, sy * SLOT);
       upload(1, blurCanvas(slotCanvas, BSLOT, BSLOT, BLUR1 * u * kb), sx * BSLOT, sy * BSLOT);
       upload(2, blurCanvas(slotCanvas, BSLOT, BSLOT, BLUR2 * u * kb), sx * BSLOT, sy * BSLOT);
-      Object.assign(s, { x, y, w, h: total, k, cx: x + w / 2, cy: y + total / 2 });
+      // 실제 글자 폭 기준으로 중심을 잡는다 (짧은 메시지도 렌즈 정중앙에 오도록)
+      sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.font = `${WT[size]} ${fs}px ${FONT}`;
+      if ('letterSpacing' in sctx) sctx.letterSpacing = `${(-fs * (size === 'l' ? 0.03 : 0.02)).toFixed(2)}px`;
+      let tw = 0; for (const ln of lines) tw = Math.max(tw, sctx.measureText(ln).width);
+      if ('letterSpacing' in sctx) sctx.letterSpacing = '0px';
+      sctx.font = `600 ${metaFs}px ${FONT}`; const mw = sctx.measureText((m.name || '익명') + ' 00:00').width + 8 * u;
+      tw = Math.min(w, Math.max(tw, mw));
+      Object.assign(s, { x, y, w, h: total, k, cx: x + tw / 2, cy: y + total / 2 });
     }
 
     // ================= 메시지 상태 =================
