@@ -29,14 +29,19 @@ body.fixed { background: #000; }
 .bl { left: calc(var(--u) * 60); bottom: calc(var(--u) * 50); font-size: max(15px, calc(var(--u) * 14)); line-height: 1.4; font-weight: 700; letter-spacing: -0.005em; }
 .bl span { display: block; font-weight: 500; color: var(--ink-2); }
 
-.tr { right: calc(var(--u) * 60); top: calc(var(--u) * 46); display: flex; gap: calc(var(--u) * 26); }
-.tr .qrb { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 12); }
-.tr .qr { width: calc(var(--u) * 150); aspect-ratio: 1; background: #fff; padding: calc(var(--u) * 8); border-radius: calc(var(--u) * 12); box-shadow: 0 0 0 1px rgba(14,15,17,.06); box-sizing: border-box; }
+.tr { right: calc(var(--u) * 60); top: calc(var(--u) * 46); }
+.tr2 { right: calc(var(--u) * 60); bottom: calc(var(--u) * 50); }
+.tr .qrb, .tr2 .qrb { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 10); }
+.tr2 .qr { width: calc(var(--u) * 120); aspect-ratio: 1; background: #fff; padding: calc(var(--u) * 7); border-radius: calc(var(--u) * 10); box-shadow: 0 0 0 1px rgba(14,15,17,.06); box-sizing: border-box; }
+.tr2 .qr svg { width: 100%; height: 100%; display: block; }
+.tr2 .txt { text-align: center; white-space: nowrap; font-size: calc(var(--u) * 17); line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; }
+.tr .qr { width: calc(var(--u) * 120); aspect-ratio: 1; background: #fff; padding: calc(var(--u) * 7); border-radius: calc(var(--u) * 10); box-shadow: 0 0 0 1px rgba(14,15,17,.06); box-sizing: border-box; }
 .tr .qr svg { width: 100%; height: 100%; display: block; }
-.tr .txt { text-align: center; white-space: nowrap; font-size: calc(var(--u) * 21); line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; }
+.tr .txt { text-align: center; white-space: nowrap; font-size: calc(var(--u) * 17); line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; }
 
-.br { right: calc(var(--u) * 60); bottom: calc(var(--u) * 50); text-align: right; }
-.br .kdm-logo { height: calc(max(15px, calc(var(--u) * 14)) * 2.8); aspect-ratio: 806 / 177; margin-left: auto; }
+.br { left: calc(var(--u) * 60); bottom: calc(var(--u) * 50); text-align: left; }
+.bl { display: none !important; }
+.br .kdm-logo { height: calc(max(15px, calc(var(--u) * 14)) * 2.8); aspect-ratio: 806 / 177; margin-left: 0; }
 .br .kdm-logo svg { width: 100%; height: 100%; }
 .br .count { margin-top: calc(var(--u) * 11); font-size: max(14px, calc(var(--u) * 12)); font-weight: 600; color: var(--ink-2); display: flex; justify-content: flex-end; align-items: center; gap: calc(var(--u) * 8); }
 .br .dot { width: calc(var(--u) * 7); height: calc(var(--u) * 7); border-radius: 50%; background: var(--ink); }
@@ -57,8 +62,8 @@ body.fixed { background: #000; }
 
   <div class="ui tr">
     <div class="qrb"><div class="qr" id="qr"></div><div class="txt">Leave a message</div></div>
-    <div class="qrb"><div class="qr" id="qrVote"></div><div class="txt">Vote for project</div></div>
   </div>
+  <div class="ui tr2"><div class="qrb"><div class="qr" id="qrVote"></div><div class="txt">Vote for project</div></div></div>
   <div class="ui br">
     <div class="kdm-logo" id="kdm"></div>
   </div>
@@ -142,6 +147,8 @@ body.fixed { background: #000; }
       return mix(a1, textureLod(uT2, uv, l1).r, min(1., v - 1.));
     }
     float blurPx(float v) { return v <= 1. ? v * uBlur.x : uBlur.x + (v - 1.) * (uBlur.y - uBlur.x); }
+    // 화면 가장자리로 갈수록 추가 블러 (렌즈 밖만). 위·아래·좌·우 끝 약 18% 구간
+    float edgeAt(vec2 p) { vec2 q = p / uRes; float e = min(min(q.x, 1. - q.x) * 2., min(q.y, 1. - q.y)) ; return 1. - smoothstep(0., .2, e); }
     float dofAt(vec2 p) { return clamp((length(p - uL.xy) - uDof.z) / uDof.w, 0., 1.); }
 
     // + 그리드를 수식으로 그림: 블러는 부드러운 가장자리로
@@ -173,7 +180,8 @@ body.fixed { background: #000; }
       vec3 col = mix(vec3(.992), vec3(.91, .915, .925), smoothstep(.15, 1.05, length(g)));
       vec2 b = toBoard(sp);
       float dof = inLens ? 0. : dofAt(sp);
-      float vC = inLens ? extra : uDof.x + dof * uDof.y;
+      float edge = inLens ? 0. : edgeAt(sp);
+      float vC = inLens ? extra : min(2., uDof.x + dof * uDof.y + edge * .8);
       col = mix(col, INK, crossAt(b, blurPx(vC)) * .9 * (1. - dof * .36));
       for (int i = 0; i < ${MAXM}; i++) {
         if (i >= uN) break;
@@ -183,7 +191,7 @@ body.fixed { background: #000; }
         if (sc.x < 0. || sc.y < 0. || sc.x > ${SLOT}. || sc.y > ${SLOT}.) continue;
         vec2 so = vec2(mod(s.x, ${GRID}.), floor(s.x / ${GRID}.));
         vec2 tuv = (so * ${SLOT}. + sc) / ${GRID * SLOT}.;
-        float v = (inLens ? uD[i].y : uD[i].x) + extra;
+        float v = (inLens ? uD[i].y : min(2., uD[i].x + edge * .8)) + extra;
         float lod0 = log2(max(1., s.y / (uCam.z * zoomMul) * uQ));
         float a = txBlur(tuv, v, lod0) * s.z;
         if (i == int(uSw.z) && v < 1.) {
@@ -619,7 +627,7 @@ body.fixed { background: #000; }
       // 렌즈: 목표 메시지의 현재 화면 위치를 쫓음 + 손떨림
       let tx = tgt ? (tgt.cx - P.cx) * P.z + W / 2 : W / 2, ty = tgt ? (tgt.cy - P.cy) * P.z + H / 2 : H / 2;
       tx += Math.sin(now * 0.00051) * 10 * u; ty += Math.cos(now * 0.00067) * 8 * u;
-      const mx = D * 0.5 + 20 * u, myT = 270 * u + D * 0.5, myB = 120 * u + D * 0.5;   // 렌즈가 상단 글·하단 카드와 겹치지 않게
+      const mx = D * 0.5 + 20 * u, myT = 260 * u + D * 0.5, myB = 240 * u + D * 0.5;   // 렌즈가 상단 글·하단 카드와 겹치지 않게
       tx = Math.min(Math.max(tx, mx), W - mx); ty = Math.min(Math.max(ty, myT), H - myB);
       if (!P.x) { P.x = tx; P.y = ty; }
       const kk = 11, kc = 2 * Math.sqrt(kk) * 0.85;
