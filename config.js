@@ -8,4 +8,6 @@ window.WALL_CONFIG = {
 
   // QR이 가리킬 입력 페이지 주소. 비워두면 자동으로 이 사이트의 첫 페이지를 씁니다.
   formURL: "https://nahyunkimmm.github.io/KDM-Message-Wall/",
+  // 프로젝트 투표 QR (Google Forms 응답 링크)
+  voteURL: "https://docs.google.com/forms/d/1wTu3dXcCG6l1c40phxF51ORT1r09fkNsLHO-3Rafb5k/viewform",
 };
