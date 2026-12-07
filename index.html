@@ -63,7 +63,7 @@ body.step1 .fields { display: none; }
 body.step1 main { justify-content: flex-start; }
 /* 메시지 단계: 로고(위) · 렌즈(가운데) · 버튼(아래) — 피그마 auto 간격처럼 위아래 여백 고정, 사이 간격은 자동 */
 body.step2 main { justify-content: flex-start; padding-top: 0; padding-bottom: 0; }
-body.step2 .lens-wrap { margin-top: auto; margin-bottom: auto; top: 20px; } /* 위쪽 ▼ 포인터 몫만큼 보정해서 시각적 간격을 맞춤 */
+body.step2 .lens-wrap { margin-top: auto; margin-bottom: auto; }  /* 실제 위치는 fitLens()가 간격을 균등하게 맞춰 정함 */
 body.step2 .fields { margin-top: 0; }
 /* 질문 가안: 렌즈 위 고정 제목 + 2초마다 바뀌는 질문 */
 .prompt { display: none; position: absolute; left: 0; right: 0; text-align: center; z-index: 2; pointer-events: none; }
@@ -215,29 +215,25 @@ body.step1 body.step1 .lens-wrap:not(.focused) textarea:placeholder-shown { filt
       setTimeout(() => (n === 1 ? nameEl : textEl).focus(), 350);
     }
     // 질문: 로고 아래와 렌즈 ▼ 포인터 위 사이 정중앙
-    function placePrompt() {
-      const pr = $('prompt'); if (!pr.offsetHeight) return;
-      const lb = $('logo').getBoundingClientRect().bottom;
-      const ptrTop = wrap.getBoundingClientRect().top - wrap.offsetWidth * 0.07;   // 바깥 호 꼭대기
-      pr.style.top = ((lb + ptrTop) / 2 - pr.offsetHeight / 2 - pr.offsetParent.getBoundingClientRect().top) + 'px';
-    }
-    // 렌즈(눈금 링·포인터 포함)가 로고와 겹치지 않도록 남는 높이에 맞춰 지름 조절
+    // 메시지 단계 레이아웃: 로고 · 질문 · 렌즈(점선 원 포함) · 버튼 사이 간격을 똑같이 (피그마 auto 간격처럼)
+    const EXT = 0.135;   // 렌즈 지름 대비 점선 바깥 원이 위아래로 튀어나온 비율
+    function placePrompt() { fitLens(); }
     function fitLens() {
-      wrap.style.width = ''; wrap.style.removeProperty('--d');
+      wrap.style.width = ''; wrap.style.removeProperty('--d'); wrap.style.top = '';
       if (step !== 2) return;
-      const logoB = $('logo').getBoundingClientRect().bottom + 14 + ($('prompt').offsetHeight ? $('prompt').offsetHeight + 50 : 0);
-      let d = wrap.offsetWidth;
-      // 전송 애니메이션(이동·축소) 중에도 실제 자리 기준으로 재도록 transform을 잠시 끔
-      const tr = wrap.style.transition, tf = wrap.style.transform;
+      const pr = $('prompt'), tr = wrap.style.transition, tf = wrap.style.transform;
       wrap.style.transition = 'none'; wrap.style.transform = 'none';
-      for (let i = 0; i < 6; i++) {
-        const r = wrap.getBoundingClientRect(), cy = r.top + r.height / 2;
-        const over = logoB - (cy - d * 0.5 - d * 0.08);
-        if (over <= 0.5) break;
-        d = Math.max(200, d - over * 1.6);
-        wrap.style.width = d + 'px'; wrap.style.setProperty('--d', d + 'px');
-      }
-      placePrompt();
+      const lb = $('logo').getBoundingClientRect().bottom, bt = sendBtn.getBoundingClientRect().top;
+      const ph = pr.offsetHeight, MIN = 22;
+      let d = wrap.offsetWidth;
+      d = Math.max(200, Math.min(d, (bt - lb - ph - 3 * MIN) / (1 + 2 * EXT)));
+      wrap.style.width = d + 'px'; wrap.style.setProperty('--d', d + 'px');
+      const gap = (bt - lb - ph - d * (1 + 2 * EXT)) / 3;
+      const pTop = lb + gap, lTop = pTop + ph + gap + d * EXT;
+      pr.style.top = (pTop - pr.offsetParent.getBoundingClientRect().top) + 'px';
+      wrap.style.top = '0px';
+      const cur = wrap.getBoundingClientRect().top;
+      wrap.style.top = (lTop - cur) + 'px';
       wrap.offsetWidth; wrap.style.transform = tf; wrap.style.transition = tr;
     }
     addEventListener('resize', () => fitLens());
