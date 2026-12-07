@@ -602,7 +602,12 @@ body.fixed { background: #000; }
         }
       }
       if (!spotOn && P.mode === 'spot') { P.mode = 'idle'; P.nextIdle = now; }
-      if (!spotOn && focusQueue.length && !holding && (P.mode !== 'pull' || now - P.modeAt > 4500)) {
+      // 새 메시지는 바로 끼어들지 않고, 지금 보던 메시지에 도착해 2.5초 머문 뒤 넘어간다 (이동 중이면 도착부터 기다림, 최대 7초)
+      const settled = P.landed && now - (P.landAt || 0) > 2500;
+      const waited = focusQueue.length && now - (focusQueue.since ||= now) > 7000;
+      if (!focusQueue.length) focusQueue.since = 0;
+      if (!spotOn && focusQueue.length && !holding && (settled || waited) && (P.mode !== 'pull' || now - P.modeAt > 4500)) {
+        focusQueue.since = 0;
         const id = focusQueue.shift();
         if (shown.has(id)) setTarget(id, 'pull', now);
       }
