@@ -4,6 +4,9 @@
 //  예: https://my-wall-default-rtdb.asia-southeast1.firebasedatabase.app
 // ==============================================
 window.WALL_CONFIG = {
+  // 메시지 접수 마감 — true 면 입력 페이지에 마감 안내만 보입니다. 다시 열려면 false 로.
+  closed: true,
+
   databaseURL: "https://kdm-message-wall-default-rtdb.asia-southeast1.firebasedatabase.app",
 
   // QR이 가리킬 입력 페이지 주소. 비워두면 자동으로 이 사이트의 첫 페이지를 씁니다.

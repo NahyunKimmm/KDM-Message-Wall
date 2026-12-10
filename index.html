@@ -61,6 +61,12 @@ main { position: relative; flex: 1; display: flex; flex-direction: column; align
 .name-go svg { width: 20px; height: 20px; display: block; }
 body.step1 .fields { display: none; }
 body.step1 main { justify-content: flex-start; }
+body.closed .name-step, body.closed .lens-wrap, body.closed .fields, body.closed .prompt, body.closed .done { display: none !important; }
+body.closed main { justify-content: flex-start; padding-top: 28px; }
+.closed-msg { text-align: center; display: flex; flex-direction: column; gap: 12px; }
+.closed-msg[hidden] { display: none; }
+.closed-msg b { font-size: 24px; font-weight: 750; letter-spacing: -0.03em; line-height: 1.3; }
+.closed-msg p { margin: 0; font-size: 14px; font-weight: 550; color: var(--ink-2); line-height: 1.6; }
 /* 메시지 단계: 로고(위) · 렌즈(가운데) · 버튼(아래) — 피그마 auto 간격처럼 위아래 여백 고정, 사이 간격은 자동 */
 body.step2 main { justify-content: flex-start; padding-top: 0; padding-bottom: 0; }
 body.step2 .lens-wrap { margin-top: auto; margin-bottom: auto; }  /* 실제 위치는 fitLens()가 간격을 균등하게 맞춰 정함 */
@@ -122,6 +128,10 @@ body.step1 body.step1 .lens-wrap:not(.focused) textarea:placeholder-shown { filt
   </header>
 
   <main>
+    <div class="closed-msg" id="closedMsg" hidden>
+      <b>KDM+ 홈커밍이<br>마무리되었어요</b>
+      <p>메시지 접수가 종료되었습니다.<br>함께해주셔서 감사합니다.</p>
+    </div>
     <div class="prompt" id="prompt" aria-live="polite">
       <div class="pq" id="pq"></div>
     </div>
@@ -260,6 +270,11 @@ body.step1 body.step1 .lens-wrap:not(.focused) textarea:placeholder-shown { filt
       el.addEventListener('blur', () => wrap.classList.remove('focused'));
     }
     goStep(1);
+    // 접수 마감: config.js 의 closed: true 이면 입력 대신 마감 안내
+    if (window.WALL_CONFIG?.closed) {
+      document.body.classList.add('closed');
+      $('closedMsg').hidden = false;
+    }
 
     // ---------- 전송 (재시도 + 중복 방지) ----------
     let pendingId = null;
