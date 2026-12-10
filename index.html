@@ -271,9 +271,11 @@ body.step1 body.step1 .lens-wrap:not(.focused) textarea:placeholder-shown { filt
     }
     goStep(1);
     // 접수 마감: config.js 의 closed: true 이면 입력 대신 마감 안내
-    if (window.WALL_CONFIG?.closed) {
-      document.body.classList.add('closed');
-      $('closedMsg').hidden = false;
+    // 어드민에서 정한 값(settings/closed)이 우선, 없으면 config.js 기본값
+    const setClosed = (on) => { document.body.classList.toggle('closed', on); $('closedMsg').hidden = !on; };
+    setClosed(!!window.WALL_CONFIG?.closed);
+    if (BASE && !new URLSearchParams(location.search).has('demo')) {
+      fetch(`${BASE}/settings/closed.json`).then((r) => r.ok ? r.json() : null).then((v) => { if (v === true || v === false) setClosed(v); }).catch(() => {});
     }
 
     // ---------- 전송 (재시도 + 중복 방지) ----------

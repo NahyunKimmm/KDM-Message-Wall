@@ -42,6 +42,7 @@ details ol { padding-left: 1.2em; line-height: 1.7; margin: 8px 0 0; }
 .bar { position: sticky; top: 0; z-index: 3; margin-top: 28px; padding: 14px 0; background: #f4f5f6; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .bar .search { flex: 1 1 220px; min-height: 44px; padding: 0 14px; border: 1px solid var(--hair); border-radius: 999px; background: #fff; font-size: 16px; }
 .bar .grow { flex: 1; }
+.btn.closed-on { background: #c62828; border-color: #c62828; color: #fff; }
 .btn.spot { background: var(--ink); color: #fff; }
 .spotbar { margin: 4px 0 14px; padding: 14px 18px; border-radius: 18px; background: #0e0f11; color: #fff; display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
 .spotbar .dot { width: 9px; height: 9px; border-radius: 50%; background: #ff4d4f; box-shadow: 0 0 0 4px rgba(255,77,79,.25); }
@@ -110,6 +111,7 @@ dialog input { width: 100%; min-height: 46px; padding: 0 14px; border: 1px solid
       <button class="btn spot" id="spotSel" type="button" disabled>월에 띄우기</button>
       <button class="btn danger fill" id="delSel" type="button" disabled>선택 삭제</button>
       <span class="grow"></span>
+      <button class="btn" id="closeToggle" type="button">메시지 접수 상태 확인 중…</button>
       <span class="stat" id="stat"></span>
       <button class="btn danger" id="reset" type="button">전체 초기화</button>
       <button class="btn" id="logout" type="button">나가기</button>
@@ -213,7 +215,7 @@ dialog input { width: 100%; min-height: 46px; padding: 0 14px; border: 1px solid
 
   const put = (id, m) => { if (m && typeof m.text === 'string') msgs.set(id, { id, name: String(m.name || '익명'), text: m.text, createdAt: m.createdAt || 0 }); };
   function start() {
-    loadSpot();
+    loadSpot(); loadClosed();
     if (DEMO) {
       MF.samples.forEach(([name, text], i) => put('s' + i, { name, text, createdAt: Date.now() - (MF.samples.length - i) * 300000 }));
       render(); return;
@@ -251,6 +253,47 @@ dialog input { width: 100%; min-height: 46px; padding: 0 14px; border: 1px solid
     $('spotSub').textContent = n > 1 ? '선택한 순서대로 화면 가운데에서 돌아가며 보여줘요' : '화면 가운데에 고정해서 보여줘요';
     $('spotDur').value = String(spot.dur);
   }
+  // ---------- 메시지 접수 열기/마감 ----------
+  // settings/closed: true(마감) / false(열림) / 없음(config.js 의 closed 기본값)
+  let closedState = null;
+  function renderClosed() {
+    const b = $('closeToggle'); if (!b) return;
+    const eff = closedState === null ? !!window.WALL_CONFIG?.closed : closedState;
+    b.textContent = eff ? '메시지 접수 마감됨 · 다시 열기' : '메시지 접수 중 · 마감하기';
+    b.classList.toggle('closed-on', eff);
+    b.dataset.eff = eff ? '1' : '0';
+  }
+  // 마감 상태를 공개 화면이 읽고, 서버가 마감 중 새 메시지를 거부하도록 규칙을 맞춘다 (처음 한 번만)
+  async function ensureClosedRule() {
+    try {
+      const r = await api('/.settings/rules.json'); if (!r.ok) return false;
+      const rules = await r.json(); const R = (rules.rules ||= {});
+      const want = "!data.exists() && newData.exists() && root.child('settings/closed').val() !== true";
+      let changed = false;
+      if (!R.settings || R.settings['.read'] !== true) { R.settings = { '.read': true }; changed = true; }
+      const m = R.messages && R.messages.$id;
+      if (m && m['.write'] !== want) { m['.write'] = want; changed = true; }
+      if (!changed) return true;
+      const w = await api('/.settings/rules.json', { method: 'PUT', body: JSON.stringify(rules) });
+      return w.ok;
+    } catch (_) { return false; }
+  }
+  async function loadClosed() {
+    if (DEMO) { renderClosed(); return; }
+    try { const r = await api('/settings/closed.json'); const v = r.ok ? await r.json() : null; closedState = (v === true || v === false) ? v : null; } catch (_) {}
+    renderClosed();
+  }
+  $('closeToggle').addEventListener('click', async () => {
+    const next = $('closeToggle').dataset.eff !== '1';
+    const ok = await ask({ title: next ? '메시지 접수를 마감할까요?' : '메시지 접수를 다시 열까요?', body: next ? 'QR로 들어온 사람에게 마감 안내만 보이고, 새 메시지는 받지 않아요.' : '입력 페이지가 다시 열려서 새 메시지를 받을 수 있어요.', yes: next ? '마감하기' : '다시 열기' });
+    if (!ok) return;
+    if (DEMO) { closedState = next; renderClosed(); toast(next ? '접수를 마감했어요 (데모)' : '접수를 다시 열었어요 (데모)'); return; }
+    if (!(await ensureClosedRule())) { toast('설정을 바꾸지 못했어요. 키를 확인해주세요.'); return; }
+    const w = await api('/settings/closed.json', { method: 'PUT', body: JSON.stringify(next) });
+    if (!w.ok) { toast('반영하지 못했어요. 다시 시도해주세요.'); return; }
+    closedState = next; renderClosed(); toast(next ? '메시지 접수를 마감했어요' : '메시지 접수를 다시 열었어요');
+  });
+
   // 월(공개 화면)이 스포트라이트 값을 읽을 수 있게 규칙에 한 줄 추가 (처음 한 번만)
   async function ensureSpotRule() {
     try { const r = await fetch(`${BASE}/spotlight.json`); if (r.ok) return true; } catch (_) { return false; }
